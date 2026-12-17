@@ -29,3 +29,10 @@ A publicação em produção e a importação de dados reais continuam condicion
 - Consulta de CNPJ: o servidor tenta o Fichário (se houver `FICHARIO_API_KEY`) e cai para a BrasilAPI, sem chave. Se nenhuma responder, o nome é digitado. `tests/lookup.mjs` cobre os cenários. A `FICHARIO_API_KEY` foi salva só no escopo Production; para o Fichário valer no Preview, ela precisa ser movida para Preview no painel da Vercel.
 - Pendente: validação ao vivo do fluxo (cadastro, recarga, exportação) e do bloqueio de visitantes anônimos em `/` e `/api`, porque o ambiente da sessão não alcançou `vercel.app` nem `neon.tech`. Faça-a com a conta autorizada.
 - Produção e importação de dados reais seguem não autorizadas.
+
+## Importação autorizada (17/12/2026)
+
+- Com autorização informada pelo responsável, a planilha de correspondentes foi importada para a branch `desenvolvimento` do Neon, pelo mesmo leitor `lib/excel.ts` (47 linhas: 35 empresas e 12 municípios; 12 concluídos). A branch `production` do Neon continua sem tabelas e sem dados.
+- Uma conclusão legada anterior à entrada (TERMO DE ADESÃO ABADIÂNIA) foi preservada, conforme as regras do sistema. Datas de outras linhas podem ter dia e mês trocados na origem e merecem conferência humana.
+- A planilha original não faz parte do repositório (`*.xlsx` está no `.gitignore`). `GELIC_IMPORT` continua `disabled`.
+- Restam na branch dois registros que não vêm da planilha: um teste fictício feito pelo agente (id 1) e um cadastro feito pela aplicação em 17/12 (id 3). Ambos podem ser removidos pela tela.
