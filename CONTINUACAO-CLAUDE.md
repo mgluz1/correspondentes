@@ -20,3 +20,12 @@ Mantenha os dois blocos do Excel, empresa com CNPJ e município com processo de 
 6. Valide que visitantes sem autorização não acessam o painel nem /api. Teste o fluxo autorizado, a persistência após recarregar e a exportação. Entregue a URL privada verificada, os testes executados e as pendências. Se houver bloqueio, descreva a ação mínima necessária.
 
 A publicação em produção e a importação de dados reais continuam condicionadas à autorização expressa do órgão. Não execute nenhuma delas nesta etapa.
+
+## Estado verificado em 17/12/2026 (sessão de continuação)
+
+- Build com `npm ci` e `npm run build` OK (verificado em Node 22; o projeto Vercel usa 24.x). `npm test` passou com PostgreSQL 16 local descartável, Chromium e Fichário simulado. Para rodar, o papel do usuário do sistema precisa existir no PostgreSQL de teste.
+- Neon: projeto `gelic-correspondentes` (`wandering-shape-38513509`). A branch `production` está vazia e não deve receber dados nesta etapa. A branch `desenvolvimento` (`br-fancy-hall-b68ql611`) tem o `schema.sql` aplicado e um registro fictício de teste (EMPRESA FICTÍCIA, CNPJ de exemplo), que pode ser removido pelo painel. Leitura, gravação e a unicidade de CNPJ + data foram conferidas por SQL. O `DATABASE_URL` usa o papel dono da branch; troque por um papel restrito antes de abrir o uso.
+- Vercel: projeto `gelic-correspondentes` (`prj_ayDRnFs6sMpyJajQRkKcHCTXHAaa`), Vercel Authentication em todos os deployments, Node 24.x, ignored build step que cancela qualquer build com `VERCEL_ENV=production`. Variáveis no escopo Preview: `DATABASE_URL` (sensível) e `GELIC_IMPORT=disabled`. O primeiro deploy do projeto foi marcado como produção e cancelado pelo bloqueio, sem build nem publicação. O deploy Preview da branch `claude/laughing-cori-vwpxb6` está READY e a página inicial responde 200 com acesso autorizado.
+- Pendente: `FICHARIO_API_KEY` não foi configurada (nenhum token disponível). Sem ela, o cadastro cai no preenchimento manual do nome. Adicione a chave no escopo Preview, como variável sensível, pelo painel da Vercel.
+- Pendente: validação ao vivo do fluxo (cadastro, recarga, exportação) e do bloqueio de visitantes anônimos em `/` e `/api`, porque o ambiente da sessão não alcançou `vercel.app` nem `neon.tech`. Faça-a com a conta autorizada.
+- Produção e importação de dados reais seguem não autorizadas.
