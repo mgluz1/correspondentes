@@ -166,6 +166,18 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   const result = (await (await api("list")).json()).rows;
   assert.equal(result.length, 3);
   assert.equal(result.find((r) => r.number.length === 15).done, "2024-03-14");
+  const tab = (label) => p.getByRole("tab", { name: new RegExp(label) });
+  await tab("Termos de Adesão").click();
+  await p.getByRole("cell", { name: "Município Inventado" }).waitFor();
+  assert.equal(await p.locator("tbody tr").count(), 1);
+  await p.getByRole("columnheader", { name: /Processo/ }).waitFor();
+  await click("Novo registro");
+  await field("Número do processo").waitFor();
+  await click("Cancelar");
+  await tab("Correspondentes").click();
+  await p.getByRole("columnheader", { name: /CNPJ/ }).waitFor();
+  assert.equal(await p.locator("tbody tr").count(), 2);
+  assert.equal(await p.getByText("Município Inventado").count(), 0);
   assert.equal(
     await p.evaluate(() => document.documentElement.scrollWidth),
     390,

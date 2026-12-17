@@ -15,6 +15,8 @@ Execute npm run db para criar as tabelas na base escolhida, depois npm run dev. 
 
 ## Rotina
 
+A tela tem duas abas: Correspondentes (empresas, com CNPJ) e Termos de Adesão (municípios, com processo de 15 dígitos). Cada aba tem contadores, pesquisa e situação próprios, e Novo registro abre o formulário do tipo da aba ativa. A exportação continua em um único XLSX com os dois blocos.
+
 Cole o CNPJ numérico com ou sem máscara. A entrada usa o dia de Brasília. Uma empresa pode retornar em datas diferentes. O mesmo CNPJ na mesma data é considerado duplicado. Processos municipais usam o número único de 15 dígitos. Concluir registra a data no controle local, sem transmitir ao SEI. Limpe a conclusão em Editar para reabrir. O histórico guarda os valores anteriores inclusive após exclusão.
 
 A exportação inclui todos os registros, independentemente dos filtros. O XLSX tem uma aba Planilha1, com NOME DA EMPRESA, CNPJ, DATA DE ENTRADA e DATA DE CONCLUSÃO NO SEI. O segundo bloco MUNICÍPIO / PROCESSO começa na linha 43 ou depois da lista de empresas. Datas aceitam células Excel e texto dd/mm/aaaa ou dd-mm-aaaa. A prévia mostra inversões de datas legadas antes de confirmar. Duplicatas são ignoradas sem atualizar registros existentes. A importação é transacional, limitada a 2 MB e 5.000 linhas.

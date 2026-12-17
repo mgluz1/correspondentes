@@ -77,7 +77,7 @@ export default function Page() {
     [preview, setPreview] = useState<Entry[]>([]);
   const [query, search] = useState(""),
     [status, filter] = useState(0),
-    [kind, setKind] = useState(""),
+    [kind, setKind] = useState("14"),
     [page, go] = useState(0);
   const [order, sort] = useState<keyof Entry>("entered"),
     [dir, direction] = useState(-1);
@@ -133,7 +133,7 @@ export default function Page() {
     setHint("");
     setNotice("");
     setForm(row || blank());
-    municipality(row?.number.length === 15);
+    municipality(row ? row.number.length === 15 : kind === "15");
     show(op);
   }
   function upload(f: File) {
@@ -149,6 +149,7 @@ export default function Page() {
     show("");
     await refresh();
     go(0);
+    if (modal === "save") setKind(String(form.number.length));
     setNotice(
       modal === "import"
         ? "Importados: " + result.added + " • Duplicados ignorados: " + result.skipped
@@ -176,10 +177,16 @@ export default function Page() {
         ((a[order] || "").localeCompare(b[order] || "", "pt-BR") ||
           a.id - b.id),
     );
-  const done = rows.filter((r) => r.done).length;
+  const scope = rows.filter((r) => r.number.length === Number(kind)),
+    terms = kind === "15",
+    done = scope.filter((r) => r.done).length;
+  const sections = [
+    ["14", "Correspondentes"],
+    ["15", "Termos de Adesão"],
+  ] as const;
   const columns = [
-    ["name", "Empresa / Município"],
-    ["number", "CNPJ / Processo"],
+    ["name", terms ? "Município" : "Empresa"],
+    ["number", terms ? "Processo" : "CNPJ"],
     ["entered", "Entrada"],
     ["done", "Conclusão no SEI"],
   ] as const;
@@ -250,6 +257,26 @@ export default function Page() {
             </button>
           </div>
         </div>
+        <div className="tabs" role="tablist" aria-label="Seção">
+          {sections.map(([value, label]) => (
+            <button
+              key={value}
+              role="tab"
+              aria-selected={kind === value}
+              onClick={() => {
+                setKind(value);
+                filter(0);
+                search("");
+                go(0);
+              }}
+            >
+              {label}
+              <span className="count mono">
+                {rows.filter((r) => r.number.length === Number(value)).length}
+              </span>
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-5 mb-6">
           {["Total de registros", "Pendentes", "Concluídos"].map((label, i) => {
             const Icon = [FolderOpen, Clock3, CheckCircle2][i];
@@ -268,7 +295,7 @@ export default function Page() {
                 </span>
                 <div>
                   {label}
-                  <b>{[rows.length, rows.length - done, done][i]}</b>
+                  <b>{[scope.length, scope.length - done, done][i]}</b>
                 </div>
               </button>
             );
@@ -283,7 +310,11 @@ export default function Page() {
               <input
                 type="search"
                 aria-label="Pesquisar"
-                placeholder="Pesquisar nome, CNPJ ou processo"
+                placeholder={
+                  terms
+                    ? "Pesquisar município ou processo"
+                    : "Pesquisar nome ou CNPJ"
+                }
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
@@ -291,18 +322,6 @@ export default function Page() {
                 }}
               />
             </div>
-            <select
-              aria-label="Tipo"
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value);
-                go(0);
-              }}
-            >
-              <option value="">Todos os tipos</option>
-              <option value="14">Empresas</option>
-              <option value="15">Municípios</option>
-            </select>
             <select
               aria-label="Situação"
               value={status}
@@ -387,9 +406,9 @@ export default function Page() {
           {!list.length && (
             <div className="text-center py-14 muted">
               <FolderOpen className="mx-auto mb-3" />
-              {rows.length
+              {scope.length
                 ? "Nenhum resultado para estes filtros."
-                : "Nenhum registro. Clique em Novo registro para começar."}
+                : "Nenhum registro nesta seção. Clique em Novo registro para começar."}
             </div>
           )}
           <footer className="flex items-center gap-2 p-4 muted">
@@ -437,8 +456,8 @@ export default function Page() {
                     setHint("");
                   }}
                 >
-                  <option value="e">Empresa</option>
-                  <option value="m">Município</option>
+                  <option value="e">Correspondente (empresa)</option>
+                  <option value="m">Termo de adesão (município)</option>
                 </select>
               </label>
               <label>
