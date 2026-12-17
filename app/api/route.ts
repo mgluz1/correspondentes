@@ -33,6 +33,26 @@ const history = pgTable("gelic_history", {
 const fail = (error: string, status = 400) =>
   NextResponse.json({ error }, { status });
 const json = NextResponse.json;
+type Source = { label: string; url: string; headers: Record<string, string> };
+async function consult({ label, url, headers }: Source) {
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: "application/json", ...headers },
+      signal: AbortSignal.timeout(6000),
+      redirect: "error",
+      cache: "no-store",
+    });
+    if (res.ok) {
+      const name = (await res.json()).razao_social;
+      if (typeof name === "string" && name.trim())
+        return { name: name.trim(), source: label };
+      return { status: 404 };
+    }
+    return { status: res.status === 404 || res.status === 429 ? res.status : 502 };
+  } catch {
+    return { status: 502 };
+  }
+}
 function open() {
   return drizzle(connect());
 }
@@ -66,31 +86,39 @@ export async function POST(req: NextRequest) {
       const { number } = await req.json();
       if (typeof number !== "string" || !validCnpj(number))
         return fail("CNPJ inválido.");
-      const mock = process.env.GELIC_TEST_SOCKET && process.env.GELIC_MOCK_URL;
+      const test = Boolean(process.env.GELIC_TEST_SOCKET);
+      const mock = test ? process.env.GELIC_MOCK_URL : undefined;
       const key = mock ? "token-de-teste" : process.env.FICHARIO_API_KEY;
-      try {
-        const res = await fetch(
-          (mock || "https://fichario.app") + "/api/v1/cnpj/" + number,
-          {
-            headers: key ? { Authorization: "Bearer " + key } : {},
-            signal: AbortSignal.timeout(6000),
-            redirect: "error",
-            cache: "no-store",
-          },
-        );
-        if (res.status === 404)
-          return fail(
-            "Empresa não encontrada. Informe o nome manualmente.",
-            404,
-          );
-        if (res.status === 429)
-          return fail("Limite de consultas atingido. Tente mais tarde.", 429);
-        if (res.ok) {
-          const name = (await res.json()).razao_social;
-          if (typeof name === "string" && name.trim()) return json({ name });
-        }
-      } catch {}
-      return fail("Fichário indisponível. Informe o nome manualmente.", 502);
+      const sources: Source[] = [];
+      if (key)
+        sources.push({
+          label: "Fichário",
+          url: (mock || "https://fichario.app") + "/api/v1/cnpj/" + number,
+          headers: { Authorization: "Bearer " + key },
+        });
+      sources.push({
+        label: "BrasilAPI",
+        url:
+          ((test && process.env.GELIC_MOCK_BRASIL_URL) ||
+            "https://brasilapi.com.br") +
+          "/api/cnpj/v1/" +
+          number,
+        headers: {},
+      });
+      const failures: number[] = [];
+      for (const source of sources) {
+        const found = await consult(source);
+        if ("name" in found) return json(found);
+        failures.push(found.status);
+      }
+      if (failures.every((code) => code === 404))
+        return fail("Empresa não encontrada. Informe o nome manualmente.", 404);
+      if (failures.includes(429))
+        return fail("Limite de consultas atingido. Tente mais tarde.", 429);
+      return fail(
+        "Consulta de CNPJ indisponível. Informe o nome manualmente.",
+        502,
+      );
     }
     if (op === "preview" || op === "import") {
       if (process.env.GELIC_IMPORT !== "enabled")

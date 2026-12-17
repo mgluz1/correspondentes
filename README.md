@@ -7,7 +7,7 @@ Controle interno da GoiásFomento em Next.js, TypeScript, Tailwind, Drizzle, Pos
 Use Node 24 e npm ci. Configure no servidor as variáveis de .env.example, por exemplo em .env.local (ignorado pelo Git). Não use o prefixo NEXT_PUBLIC_.
 
 - DATABASE_URL recebe a URL PostgreSQL da branch de desenvolvimento do Neon gelic-correspondentes com TLS. Use uma conexão de banco, não a chave de administração do Neon.
-- FICHARIO_API_KEY recebe o token do Fichário. Permita HTTPS para fichario.app. O servidor consulta GET /api/v1/cnpj/{cnpj} com Bearer e lê razao_social. Se a consulta falhar, digite o nome.
+- FICHARIO_API_KEY recebe o token do Fichário e é opcional. Permita HTTPS para fichario.app. O servidor consulta GET /api/v1/cnpj/{cnpj} com Bearer e lê razao_social. Sem a chave, ou se o Fichário não responder, o servidor consulta a BrasilAPI (GET https://brasilapi.com.br/api/cnpj/v1/{cnpj}, sem chave, dado público da Receita Federal) e permita HTTPS para brasilapi.com.br. Se nenhuma fonte responder, digite o nome. Confirme com o órgão se o envio do CNPJ à BrasilAPI é aceitável.
 - Acesso direto sem login. Restrinja o serviço à rede interna ou a um proxy de acesso autorizado. Qualquer pessoa com acesso pode consultar, exportar, alterar e excluir registros. O histórico não identifica usuários.
 - GELIC_IMPORT fica desabilitada. Somente com autorização do órgão defina o valor enabled no servidor responsável pela importação. Desative novamente após conferir o resultado.
 
@@ -21,4 +21,4 @@ A exportação inclui todos os registros, independentemente dos filtros. O XLSX 
 
 ## Teste isolado
 
-Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon ou ao Fichário real é necessária.
+Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon, ao Fichário ou à BrasilAPI reais é necessária: tests/lookup.mjs cobre o fallback com servidores simulados nas portas 3591 a 3594. Não use GELIC_MOCK_BRASIL_URL em produção.

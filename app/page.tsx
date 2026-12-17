@@ -97,14 +97,14 @@ export default function Page() {
     if (modal !== "save" || municipal || !validCnpj(form.number) || form.name)
       return;
     const controller = new AbortController();
-    setHint("Consultando Fichário…");
+    setHint("Consultando CNPJ…");
     const id = setTimeout(
       () =>
         api("lookup", { number: form.number }, controller.signal)
-          .then(({ name }) => {
+          .then(({ name, source }) => {
             if (!controller.signal.aborted) {
               setForm((v) => (v.name ? v : { ...v, name }));
-              setHint("Razão social preenchida pelo Fichário.");
+              setHint("Razão social preenchida pelo " + source + ".");
             }
           })
           .catch((e) => {
