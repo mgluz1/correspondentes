@@ -36,3 +36,13 @@ A publicação em produção e a importação de dados reais continuam condicion
 - Uma conclusão legada anterior à entrada (TERMO DE ADESÃO ABADIÂNIA) foi preservada, conforme as regras do sistema. Datas de outras linhas podem ter dia e mês trocados na origem e merecem conferência humana.
 - A planilha original não faz parte do repositório (`*.xlsx` está no `.gitignore`). `GELIC_IMPORT` continua `disabled`.
 - Restam na branch dois registros que não vêm da planilha: um teste fictício feito pelo agente (id 1) e um cadastro feito pela aplicação em 17/12 (id 3). Ambos podem ser removidos pela tela.
+
+## Publicação em produção (17/12/2026)
+
+- Os dois registros de teste da branch `desenvolvimento` foram excluídos pela rotina do sistema. A branch ficou com os 47 registros da planilha.
+- Com autorização expressa do órgão, a branch `production` do Neon recebeu o `schema.sql`, os mesmos 47 registros (35 empresas e 12 municípios; 12 concluídos) e o papel restrito `gelic_app` (leitura e escrita nas duas tabelas, sem criar objetos). O `DATABASE_URL` de produção usa esse papel.
+- Variáveis no escopo Production da Vercel: `DATABASE_URL` (sensível), `GELIC_IMPORT=disabled` e `FICHARIO_API_KEY`. O Preview segue com a branch `desenvolvimento`.
+- O bloqueio de build de produção foi removido. A `main` recebeu o commit `7b213d2` e a Vercel publicou o deployment de produção, que ficou READY e recebeu os domínios do projeto. A Vercel Authentication continua ativa em todos os deployments (confirmada após a publicação).
+- Acesso: no plano Hobby só a conta dona do projeto passa pela Vercel Authentication. Para liberar colegas, é preciso convidá-los em um plano pago ou colocar a aplicação atrás de um proxy do órgão. O app não tem login: quem alcança a aplicação vê e altera os registros reais.
+- Reversão: promova um deployment anterior pela Vercel (rollback). Dados: a branch `production` do Neon permite restaurar a um instante anterior.
+- Pendente: validar ao vivo, com a conta autorizada, o cadastro, a recarga, a exportação e o bloqueio de visitantes anônimos em `/` e `/api`; revisar datas possivelmente invertidas (dia e mês) vindas da planilha; manter `GELIC_IMPORT=disabled`.
