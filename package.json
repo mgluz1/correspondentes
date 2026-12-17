@@ -1,0 +1,46 @@
+{
+  "name": "correspondentes",
+  "version": "1.0.0",
+  "description": "gelic correspondentes",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "db": "node --env-file-if-exists=.env.local migrate.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mgluz1/correspondentes.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mgluz1/correspondentes/issues"
+  },
+  "homepage": "https://github.com/mgluz1/correspondentes#readme",
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

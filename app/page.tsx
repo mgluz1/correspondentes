@@ -1,0 +1,608 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  Plus,
+  Clock3,
+  CheckCircle2,
+  FolderOpen,
+  History,
+  Download,
+  Upload,
+  Search,
+  X,
+  Pencil,
+  Trash2,
+  Check,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import {
+  type Entry,
+  type RecordRow,
+  format,
+  br,
+  today,
+  validCnpj,
+} from "../lib/model";
+
+type Change = {
+  id: number;
+  action: string;
+  actor: string;
+  at: string;
+  previous?: Entry;
+  current?: Entry;
+};
+const blank = () =>
+  ({ name: "", number: "", entered: today(), done: null }) as Entry &
+    Partial<RecordRow>;
+async function api(op: string, data: unknown = {}, signal?: AbortSignal) {
+  const r = await fetch("/api?op=" + op, {
+    method: "POST",
+    headers: { "x-gelic": "1" },
+    body: data instanceof FormData ? data : JSON.stringify(data),
+    signal,
+  });
+  if (r.ok && op === "export") return r.blob();
+  const body = await r.json();
+  if (!r.ok) {
+    throw Error(body.error);
+  }
+  return body;
+}
+function Summary({ row }: { row: Entry }) {
+  return (
+    <p>
+      <strong>{row.name}</strong> · {format(row.number)}
+      <br />
+      Entrada {br(row.entered)} · SEI {br(row.done)}
+    </p>
+  );
+}
+export default function Page() {
+  const [rows, setRows] = useState<RecordRow[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [notice, setNotice] = useState("");
+  const [modal, show] = useState(""),
+    dialog = useRef<HTMLDialogElement>(null);
+  const [form, setForm] = useState(blank),
+    [municipal, municipality] = useState(false),
+    [hint, setHint] = useState("");
+  const [changes, setChanges] = useState<Change[]>([]),
+    [file, setFile] = useState<File>(),
+    [preview, setPreview] = useState<Entry[]>([]);
+  const [query, search] = useState(""),
+    [status, filter] = useState(0),
+    [kind, setKind] = useState(""),
+    [page, go] = useState(0);
+  const [order, sort] = useState<keyof Entry>("entered"),
+    [dir, direction] = useState(-1);
+  async function refresh() {
+    const data = await api("list");
+    setRows(data.rows);
+  }
+  useEffect(() => {
+    refresh().catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (modal) dialog.current?.showModal();
+    else dialog.current?.close();
+    setError("");
+  }, [modal]);
+  useEffect(() => {
+    if (modal !== "save" || municipal || !validCnpj(form.number) || form.name)
+      return;
+    const controller = new AbortController();
+    setHint("Consultando Fichário…");
+    const id = setTimeout(
+      () =>
+        api("lookup", { number: form.number }, controller.signal)
+          .then(({ name }) => {
+            if (!controller.signal.aborted) {
+              setForm((v) => (v.name ? v : { ...v, name }));
+              setHint("Razão social preenchida pelo Fichário.");
+            }
+          })
+          .catch((e) => {
+            if (!controller.signal.aborted) setHint(e.message);
+          }),
+      280,
+    );
+    return () => {
+      clearTimeout(id);
+      controller.abort();
+    };
+  }, [modal, municipal, form.number, form.name]);
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function open(op: string, row?: RecordRow) {
+    setHint("");
+    setNotice("");
+    setForm(row || blank());
+    municipality(row?.number.length === 15);
+    show(op);
+  }
+  function upload(f: File) {
+    const body = new FormData();
+    body.set("file", f);
+    body.set("confirm", "yes");
+    return body;
+  }
+  async function submit() {
+    if (modal === "save" && form.number.length !== (municipal ? 15 : 14))
+      throw Error("Confira o identificador.");
+    const result = await api(modal, modal === "import" ? upload(file!) : form);
+    show("");
+    await refresh();
+    go(0);
+    setNotice(
+      modal === "import"
+        ? "Importados: " + result.added + " • Duplicados ignorados: " + result.skipped
+        : modal === "delete"
+          ? "Registro excluído."
+          : modal === "finish"
+            ? "Conclusão registrada."
+            : "Registro salvo.",
+    );
+  }
+  const q = query.toLowerCase().trim(),
+    digits = q.replace(/\D/g, "");
+  const list = rows
+    .filter(
+      (r) =>
+        (!status || (r.done ? 2 : 1) === status) &&
+        (!kind || r.number.length === Number(kind)) &&
+        (!q ||
+          r.name.toLowerCase().includes(q) ||
+          (digits && r.number.includes(digits))),
+    )
+    .sort(
+      (a, b) =>
+        dir *
+        ((a[order] || "").localeCompare(b[order] || "", "pt-BR") ||
+          a.id - b.id),
+    );
+  const done = rows.filter((r) => r.done).length;
+  const columns = [
+    ["name", "Empresa / Município"],
+    ["number", "CNPJ / Processo"],
+    ["entered", "Entrada"],
+    ["done", "Conclusão no SEI"],
+  ] as const;
+  const titles: Record<string, string> = {
+    save: form.id ? "Editar registro" : "Novo registro",
+    finish: "Concluir no SEI",
+    delete: "Excluir registro",
+    history: "Histórico de alterações",
+    import: "Importar planilha",
+  };
+  return (
+    <>
+      <header>
+        <div className="wrap flex items-center gap-4">
+          <img src="/goias.png" width="112" alt="GoiásFomento" />
+          <div className="hidden sm:block border-l pl-4 border-stone-200">
+            <strong className="display text-lg">GELIC Correspondentes</strong>
+            <p className="muted text-xs">Gerência de Licitações e Contratos</p>
+          </div>
+          <button
+            className="ml-auto"
+            onClick={() =>
+              run(async () => {
+                setChanges(await api("history"));
+                show("history");
+              })
+            }
+          >
+            <History />
+            Histórico
+          </button>
+        </div>
+      </header>
+      <main className="wrap py-9">
+        <div className="flex gap-3 justify-between items-center flex-wrap mb-6">
+          <div>
+            <p className="eyebrow">GELIC • Gestão de processos</p>
+            <h1>Correspondentes</h1>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setFile(undefined);
+                setPreview([]);
+                open("import");
+              }}
+            >
+              <Upload />
+              Importar
+            </button>
+            <button
+              onClick={() =>
+                run(async () => {
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(await api("export"));
+                  a.download = "PLANILHA DE CORRESPONDENTES - GELIC.xlsx";
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+                })
+              }
+            >
+              <Download />
+              Exportar
+            </button>
+            <button className="primary" onClick={() => open("save")}>
+              <Plus />
+              Novo registro
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:gap-5 mb-6">
+          {["Total de registros", "Pendentes", "Concluídos"].map((label, i) => {
+            const Icon = [FolderOpen, Clock3, CheckCircle2][i];
+            return (
+              <button
+                key={i}
+                className={"stat st" + i}
+                aria-pressed={status === i}
+                onClick={() => {
+                  filter(i);
+                  go(0);
+                }}
+              >
+                <span>
+                  <Icon />
+                </span>
+                <div>
+                  {label}
+                  <b>{[rows.length, rows.length - done, done][i]}</b>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        {!modal && error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <section className="panel">
+          <div className="flex gap-3 p-4 flex-wrap">
+            <div className="relative grow">
+              <Search className="absolute top-3 left-3 muted" />
+              <input
+                type="search"
+                aria-label="Pesquisar"
+                placeholder="Pesquisar nome, CNPJ ou processo"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  go(0);
+                }}
+              />
+            </div>
+            <select
+              aria-label="Tipo"
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                go(0);
+              }}
+            >
+              <option value="">Todos os tipos</option>
+              <option value="14">Empresas</option>
+              <option value="15">Municípios</option>
+            </select>
+            <select
+              aria-label="Situação"
+              value={status}
+              onChange={(e) => {
+                filter(+e.target.value);
+                go(0);
+              }}
+            >
+              <option value="0">Todas as situações</option>
+              <option value="1">Pendentes</option>
+              <option value="2">Concluídos</option>
+            </select>
+          </div>
+          <div className="overflow-auto">
+            <table>
+              <thead>
+                <tr>
+                  {columns.map(([k, label]) => {
+                    const Arrow =
+                      k !== order
+                        ? ArrowUpDown
+                        : dir === 1
+                          ? ArrowUp
+                          : ArrowDown;
+                    return (
+                      <th key={k}>
+                        <button
+                          onClick={() => {
+                            direction(order === k ? -dir : 1);
+                            sort(k);
+                            go(0);
+                          }}
+                        >
+                          {label}
+                          <Arrow />
+                        </button>
+                      </th>
+                    );
+                  })}
+                  <th>Situação</th>
+                  <th className="text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.slice(page * 10, page * 10 + 10).map((r) => (
+                  <tr key={r.id}>
+                    <td className="font-semibold">{r.name}</td>
+                    <td className="mono">{format(r.number)}</td>
+                    <td>{br(r.entered)}</td>
+                    <td>{br(r.done)}</td>
+                    <td>
+                      <span className={r.done ? "badge ok" : "badge"}>
+                        {r.done ? "Concluído" : "Pendente"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="flex justify-end">
+                        {!r.done && (
+                          <button
+                            title="Concluir no SEI"
+                            onClick={() => open("finish", r)}
+                          >
+                            <Check />
+                          </button>
+                        )}
+                        <button title="Editar" onClick={() => open("save", r)}>
+                          <Pencil />
+                        </button>
+                        <button
+                          title="Excluir"
+                          onClick={() => open("delete", r)}
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!list.length && (
+            <div className="text-center py-14 muted">
+              <FolderOpen className="mx-auto mb-3" />
+              {rows.length
+                ? "Nenhum resultado para estes filtros."
+                : "Nenhum registro. Clique em Novo registro para começar."}
+            </div>
+          )}
+          <footer className="flex items-center gap-2 p-4 muted">
+            <span className="mr-auto">{list.length} registro(s)</span>
+            <button
+              title="Anterior"
+              disabled={!page}
+              onClick={() => go(page - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            {page + 1} de {Math.ceil(list.length / 10) || 1}
+            <button
+              title="Próxima"
+              disabled={(page + 1) * 10 >= list.length}
+              onClick={() => go(page + 1)}
+            >
+              <ChevronRight />
+            </button>
+          </footer>
+        </section>
+      </main>
+      <dialog ref={dialog} onCancel={() => show("")} aria-label={titles[modal]}>
+        <div className="flex items-center mb-6">
+          <h2>{titles[modal]}</h2>
+          <button className="ml-auto" title="Fechar" onClick={() => show("")}>
+            <X />
+          </button>
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(submit);
+          }}
+        >
+          {modal === "save" && (
+            <>
+              <label>
+                Tipo
+                <select
+                  value={municipal ? "m" : "e"}
+                  onChange={(e) => {
+                    municipality(e.target.value === "m");
+                    setForm({ ...form, number: "", name: "" });
+                    setHint("");
+                  }}
+                >
+                  <option value="e">Empresa</option>
+                  <option value="m">Município</option>
+                </select>
+              </label>
+              <label>
+                {municipal ? "Número do processo" : "CNPJ"}
+                <input
+                  required
+                  inputMode="numeric"
+                  placeholder={municipal ? "15 dígitos" : "00.000.000/0000-00"}
+                  value={municipal ? form.number : format(form.number)}
+                  onChange={(e) => {
+                    setForm({
+                      ...form,
+                      number: e.target.value.replace(/\D/g, ""),
+                      name: municipal ? form.name : "",
+                    });
+                    setHint("");
+                  }}
+                />
+              </label>
+              {hint && (
+                <p className="muted mb-3" aria-live="polite">
+                  {hint}
+                </p>
+              )}
+              <label>
+                {municipal ? "Município" : "Nome da empresa"}
+                <input
+                  required
+                  maxLength={300}
+                  value={form.name}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    setHint("");
+                  }}
+                />
+              </label>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <label>
+                  Data de entrada
+                  <input
+                    required
+                    type="date"
+                    value={form.entered}
+                    onChange={(e) =>
+                      setForm({ ...form, entered: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Conclusão no SEI
+                  <input
+                    type="date"
+                    min={form.entered}
+                    value={form.done || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, done: e.target.value || null })
+                    }
+                  />
+                </label>
+              </div>
+            </>
+          )}
+          {modal === "history" &&
+            (!changes.length
+              ? "Sem alterações."
+              : changes.map((c) => (
+                  <article key={c.id}>
+                    <strong>
+                      {c.action} • {c.actor}
+                    </strong>
+                    <p className="muted">
+                      {new Date(c.at).toLocaleString("pt-BR", {
+                        timeZone: "America/Sao_Paulo",
+                      })}
+                    </p>
+                    {c.previous && (
+                      <>
+                        <small>Antes</small>
+                        <Summary row={c.previous} />
+                      </>
+                    )}
+                    {c.current && (
+                      <>
+                        <small>Depois</small>
+                        <Summary row={c.current} />
+                      </>
+                    )}
+                  </article>
+                )))}
+          {modal === "import" && (
+            <>
+              <label>
+                Planilha GELIC (.xlsx)
+                <input
+                  type="file"
+                  accept=".xlsx"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    setPreview([]);
+                    setFile(f);
+                    if (f)
+                      run(async () =>
+                        setPreview(await api("preview", upload(f))),
+                      );
+                  }}
+                />
+              </label>
+              <p>
+                Importe dados reais somente com autorização do órgão. Duplicados
+                serão ignorados.
+              </p>
+              {!!preview.length && (
+                <>
+                  <b>{preview.length} registros para conferir</b>
+                  <div className="max-h-60 overflow-auto">
+                    {preview.map((r, i) => (
+                      <article key={i}>
+                        <Summary row={r} />
+                        {r.done && r.done < r.entered && (
+                          <p role="alert">
+                            Conclusão anterior à entrada. As datas serão
+                            preservadas.
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
+            </>
+          )}
+          {["delete", "finish"].includes(modal) && (
+            <>
+              <Summary row={form} />
+              <p className="mt-4">
+                {modal === "finish"
+                  ? "Registrar conclusão em " + br(today()) + "?"
+                  : "Confirmar exclusão deste registro?"}
+              </p>
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {modal !== "history" && (
+            <div className="flex gap-2 justify-end mt-5">
+              <button type="button" onClick={() => show("")}>
+                Cancelar
+              </button>
+              <button
+                className={modal === "delete" ? "danger" : "primary"}
+                disabled={busy || (modal === "import" && !preview.length)}
+              >
+                {modal === "save"
+                  ? "Salvar"
+                  : modal === "import"
+                    ? "Confirmar importação"
+                    : modal === "delete"
+                      ? "Excluir"
+                      : "Confirmar"}
+              </button>
+            </div>
+          )}
+        </form>
+      </dialog>
+    </>
+  );
+}
