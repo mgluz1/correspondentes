@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import Excel from "exceljs";
 import { connect } from "../database.mjs";
 import { spawn } from "node:child_process";
+import { SETUP, installAdmin, sign } from "./support/session.mjs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -56,6 +57,7 @@ test("Contratos • importação, cadastro, vigências e exportação", async (t
         DATABASE_URL: "",
         FICHARIO_API_KEY: "",
         GELIC_IMPORT: "enabled",
+        GELIC_SETUP_CODE: SETUP,
         GELIC_MOCK_BRASIL_URL: "http://127.0.0.1:9",
       },
     },
@@ -70,10 +72,11 @@ test("Contratos • importação, cadastro, vigências e exportação", async (t
       await wait(200);
     }
   }
+  const token = await installAdmin(url);
   const call = async (op, body, json = true) => {
     const r = await fetch(url + "/api/contracts?op=" + op, {
       method: "POST",
-      headers: { "x-gelic": "1", ...(json ? {} : {}) },
+      headers: { "x-gelic": "1", cookie: "gelic_session=" + token },
       body,
     });
     return { status: r.status, body: r.headers.get("content-type")?.includes("json") ? await r.json() : await r.arrayBuffer() };
@@ -116,7 +119,9 @@ test("Contratos • importação, cadastro, vigências e exportação", async (t
       executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
     });
     t.after(() => browser.close());
-    const p = await browser.newPage({ viewport: { width: 1380, height: 900 } });
+    const context = await browser.newContext({ viewport: { width: 1380, height: 900 } });
+    await sign(context, url, token);
+    const p = await context.newPage();
     p.setDefaultTimeout(5000);
     p.on("pageerror", (e) => console.error(e.message));
     await p.goto(url + "/#contratos");
@@ -168,8 +173,8 @@ test("Contratos • importação, cadastro, vigências e exportação", async (t
     await p.setViewportSize({ width: 1380, height: 900 });
 
     await p.getByRole("button", { name: "Histórico" }).click();
-    await p.getByText("Exclusão de contrato • Acesso sem login").waitFor();
-    await p.getByText("Edição de contrato • Acesso sem login").waitFor();
+    await p.getByText("Exclusão de contrato • Admin Teste (admin@teste.local)").waitFor();
+    await p.getByText("Edição de contrato • Admin Teste (admin@teste.local)").waitFor();
     await p.keyboard.press("Escape");
     await p.getByRole("link", { name: "Correspondentes" }).click();
     await p.getByText("Novo registro", { exact: true }).waitFor();

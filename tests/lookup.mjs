@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import { SETUP, installAdmin } from "./support/session.mjs";
 import { setTimeout as wait } from "node:timers/promises";
+import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { connect } from "../database.mjs";
 
 // Gera CNPJs válidos e fictícios a partir de uma base de 12 dígitos.
 function cnpj(base) {
@@ -41,6 +45,14 @@ test("Consulta de CNPJ • Fichário com fallback para BrasilAPI", async (t) => 
     process.env.GELIC_TEST_SOCKET,
     "Informe o socket do PostgreSQL local de testes",
   );
+  process.env.GELIC_TEST_SCHEMA = "test_" + randomUUID().replaceAll("-", "");
+  const db = connect();
+  await db.unsafe("create schema " + process.env.GELIC_TEST_SCHEMA);
+  t.after(async () => {
+    await db.unsafe("drop schema " + process.env.GELIC_TEST_SCHEMA + " cascade");
+    await db.end();
+  });
+  await db.unsafe(readFileSync("schema.sql", "utf8"));
   const calls = [];
   const fichario = await listen((req, res) => {
     const number = req.url.split("/").pop();
@@ -78,6 +90,7 @@ test("Consulta de CNPJ • Fichário com fallback para BrasilAPI", async (t) => 
           DATABASE_URL: "",
           FICHARIO_API_KEY: "",
           GELIC_IMPORT: "disabled",
+          GELIC_SETUP_CODE: SETUP,
           GELIC_MOCK_BRASIL_URL: "http://127.0.0.1:3592",
           ...extra,
         },
@@ -94,10 +107,15 @@ test("Consulta de CNPJ • Fichário com fallback para BrasilAPI", async (t) => 
       }
     }
     assert.equal(server.exitCode, null);
+    const token = await installAdmin(url);
     return (number) =>
       fetch(url + "/api?op=lookup", {
         method: "POST",
-        headers: { "x-gelic": "1", "content-type": "application/json" },
+        headers: {
+          "x-gelic": "1",
+          "content-type": "application/json",
+          cookie: "gelic_session=" + token,
+        },
         body: JSON.stringify({ number }),
       }).then(async (res) => ({ status: res.status, body: await res.json() }));
   };

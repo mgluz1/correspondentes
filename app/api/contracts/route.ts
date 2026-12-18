@@ -13,6 +13,7 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import { connect } from "../../../database.mjs";
 import { checkContract, ContractError } from "../../../lib/contracts";
+import { actorOf, fromBody, guard, requireUser } from "../../../lib/auth";
 import { readContracts, writeContracts } from "../../../lib/contracts-sheet";
 
 const contracts = pgTable("gelic_contracts", {
@@ -49,17 +50,17 @@ let pool: ReturnType<typeof drizzle>;
 
 export async function POST(req: NextRequest) {
   try {
-    if (
-      req.headers.get("x-gelic") !== "1" ||
-      (req.headers.get("origin") &&
-        new URL(req.headers.get("origin")!).host !== req.headers.get("host"))
-    )
-      return fail("Origem inválida.", 403);
+    if (!guard(req)) return fail("Origem inválida.", 403);
     if (!process.env.GELIC_TEST_SOCKET && !process.env.DATABASE_URL)
       return fail("Configure DATABASE_URL no servidor.", 503);
     const db = (pool ??= drizzle(connect()));
     const op = req.nextUrl.searchParams.get("op");
-    const actor = "Acesso sem login";
+    const user = await requireUser(
+      db,
+      req,
+      ["preview", "import", "delete"].includes(op || "") ? "admin" : undefined,
+    );
+    const actor = actorOf(user);
     if (op === "list" || op === "export") {
       const rows = await db.select().from(contracts).orderBy(contracts.id);
       if (op === "list") return NextResponse.json({ rows });
@@ -136,6 +137,8 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ ok: true });
   } catch (e) {
+    const known = fromBody(e);
+    if (known) return known;
     if (e instanceof ContractError) return fail(e.message);
     if ((e as { cause?: { code?: string } }).cause?.code === "23505")
       return fail("Já existe um registro com este processo, número e parte.", 409);

@@ -20,3 +20,21 @@ create table if not exists gelic_contracts (
  version integer not null default 1,
  unique(kind, process, number, party)
 );
+create table if not exists gelic_users (
+ id serial primary key,
+ email text not null unique check (email = lower(email)),
+ name text not null,
+ role text not null check (role in ('admin','analista')),
+ password_hash text,
+ setup_hash text, setup_expires timestamptz,
+ active boolean not null default true,
+ failed integer not null default 0, locked_until timestamptz,
+ created timestamptz not null default now()
+);
+create table if not exists gelic_sessions (
+ id text primary key,
+ user_id integer not null references gelic_users(id) on delete cascade,
+ expires timestamptz not null,
+ created timestamptz not null default now()
+);
+create index if not exists gelic_sessions_user on gelic_sessions(user_id);

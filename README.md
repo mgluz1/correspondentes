@@ -8,10 +8,26 @@ Use Node 24 e npm ci. Configure no servidor as variáveis de .env.example, por e
 
 - DATABASE_URL recebe a URL PostgreSQL da branch de desenvolvimento do Neon gelic-correspondentes com TLS. Use uma conexão de banco, não a chave de administração do Neon.
 - FICHARIO_API_KEY recebe o token do Fichário e é opcional. Permita HTTPS para fichario.app. O servidor consulta GET /api/v1/cnpj/{cnpj} com Bearer e lê razao_social. Sem a chave, ou se o Fichário não responder, o servidor consulta a BrasilAPI (GET https://brasilapi.com.br/api/cnpj/v1/{cnpj}, sem chave, dado público da Receita Federal) e permita HTTPS para brasilapi.com.br. Se nenhuma fonte responder, digite o nome. Confirme com o órgão se o envio do CNPJ à BrasilAPI é aceitável.
-- Acesso direto sem login. Restrinja o serviço à rede interna ou a um proxy de acesso autorizado. Qualquer pessoa com acesso pode consultar, exportar, alterar e excluir registros. O histórico não identifica usuários.
+- Acesso com login. Só funcionários cadastrados entram; veja a seção Acesso e perfis.
+- GELIC_SETUP_CODE é o código de instalação do primeiro administrador. Defina um valor longo e próprio no servidor (nunca no Git) e remova-o depois da instalação.
 - GELIC_IMPORT fica desabilitada. Somente com autorização do órgão defina o valor enabled no servidor responsável pela importação. Desative novamente após conferir o resultado.
 
 Execute npm run db para criar as tabelas na base escolhida, depois npm run dev. Para validar a compilação use npm run build. A publicação requer autorização, HTTPS e configurações próprias. Não use variáveis GELIC_TEST_* ou GELIC_MOCK_URL em produção.
+
+## Acesso e perfis
+
+Todas as rotas da API exigem sessão, e o servidor confere o perfil em cada chamada. Esconder botões na tela é só conveniência.
+
+- **Administrador**: tudo, incluindo importar planilhas (com GELIC_IMPORT=enabled), excluir registros e gerenciar usuários.
+- **Analista**: consulta, cadastra, edita, conclui, exporta, vê o histórico e consulta CNPJ. Não importa, não exclui e não gerencia usuários.
+
+**Instalação.** Com a tabela vazia e GELIC_SETUP_CODE definido, a tela de entrada mostra "Instalação do sistema": informe nome, e-mail, o código e uma senha para criar o primeiro administrador. Depois disso a instalação se fecha sozinha, e o código pode ser removido do servidor.
+
+**Novos usuários.** Em Usuários, o administrador convida por e-mail e perfil. O sistema gera um código de primeiro acesso, mostrado uma única vez e válido por 72 horas. Entregue-o por um canal seguro: a pessoa escolhe "Primeiro acesso", informa e-mail e código e cria a própria senha. "Redefinir acesso" gera um novo código, apaga a senha atual e encerra as sessões da pessoa. Desativar também encerra as sessões. Ninguém altera o próprio perfil nem se desativa, o que garante que sempre reste um administrador.
+
+**Segurança.** Senhas de 10 a 128 caracteres, guardadas com scrypt. A sessão é um cookie HttpOnly, SameSite=Strict e Secure, válido por 12 horas; o banco guarda só o hash do token. Cinco erros de senha bloqueiam a conta por 15 minutos. Trocar a senha encerra as demais sessões. O histórico registra nome e e-mail de quem agiu. Os envios de e-mail (convite e recuperação automática) ainda não existem: a entrega do código é manual.
+
+Antes de usar em uma base existente, aplique novamente o schema.sql e dê ao papel da aplicação permissão nas tabelas gelic_users e gelic_sessions.
 
 ## Rotina
 
@@ -35,4 +51,4 @@ Antes de usar em uma base existente, aplique novamente o schema.sql (npm run db)
 
 ## Teste isolado
 
-Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon, ao Fichário ou à BrasilAPI reais é necessária: tests/lookup.mjs cobre o fallback com servidores simulados nas portas 3591 a 3594, e tests/contracts.mjs monta uma planilha de contratos fictícia, importa, edita, exclui e confere o layout exportado (porta 3595). Não use GELIC_MOCK_BRASIL_URL em produção.
+Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon, ao Fichário ou à BrasilAPI reais é necessária: tests/lookup.mjs cobre o fallback com servidores simulados nas portas 3591 a 3594, e tests/auth.mjs cobre instalação, login, bloqueio, perfis, convites, troca de senha e sessões (porta 3596), e tests/contracts.mjs monta uma planilha de contratos fictícia, importa, edita, exclui e confere o layout exportado (porta 3595). Não use GELIC_MOCK_BRASIL_URL em produção.

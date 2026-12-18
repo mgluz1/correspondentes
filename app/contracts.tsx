@@ -37,7 +37,10 @@ async function call(op: string, data: unknown = {}, signal?: AbortSignal) {
   });
   if (r.ok && op === "export") return r.blob();
   const body = await r.json();
-  if (!r.ok) throw Error(body.error);
+  if (!r.ok) {
+    if (r.status === 401) dispatchEvent(new Event("gelic-401"));
+    throw Error(body.error);
+  }
   return body;
 }
 
@@ -90,7 +93,7 @@ const toForm = (c: Contract & Partial<ContractRow>): Form => ({
   valueText: c.value !== null ? c.value.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : c.valueNote,
 });
 
-export default function Contracts() {
+export default function Contracts({ admin }: { admin: boolean }) {
   const [rows, setRows] = useState<ContractRow[]>([]),
     [kind, setKind] = useState<Kind>("contrato"),
     [status, filter] = useState(0),
@@ -265,16 +268,18 @@ export default function Contracts() {
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => {
-              setFile(undefined);
-              setPreview([]);
-              open("import");
-            }}
-          >
-            <Upload />
-            Importar
-          </button>
+          {admin && (
+            <button
+              onClick={() => {
+                setFile(undefined);
+                setPreview([]);
+                open("import");
+              }}
+            >
+              <Upload />
+              Importar
+            </button>
+          )}
           <button
             onClick={() =>
               run(async () => {
@@ -423,9 +428,11 @@ export default function Contracts() {
                         <button title="Editar" onClick={() => open("save", r)}>
                           <Pencil />
                         </button>
-                        <button title="Excluir" onClick={() => open("delete", r)}>
-                          <Trash2 />
-                        </button>
+                        {admin && (
+                          <button title="Excluir" onClick={() => open("delete", r)}>
+                            <Trash2 />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -13,6 +13,7 @@ import { and, eq, desc, sql } from "drizzle-orm";
 import { connect } from "../../database.mjs";
 import { check, readSheet, writeSheet, InputError } from "../../lib/excel";
 import { today, validCnpj, type Entry } from "../../lib/model";
+import { actorOf, fromBody, guard, requireUser } from "../../lib/auth";
 
 const records = pgTable("gelic_records", {
   id: serial().primaryKey(),
@@ -59,16 +60,16 @@ function open() {
 let pool: ReturnType<typeof open>;
 export async function POST(req: NextRequest) {
   try {
-    if (
-      req.headers.get("x-gelic") !== "1" ||
-      (req.headers.get("origin") &&
-        new URL(req.headers.get("origin")!).host !== req.headers.get("host"))
-    )
-      return fail("Origem inválida.", 403);
+    if (!guard(req)) return fail("Origem inválida.", 403);
     const op = req.nextUrl.searchParams.get("op");
     if (!process.env.GELIC_TEST_SOCKET && !process.env.DATABASE_URL) return fail("Configure DATABASE_URL no servidor.", 503);
     const db = (pool ??= open());
-    const actor = "Acesso sem login";
+    const user = await requireUser(
+      db,
+      req,
+      ["preview", "import", "delete"].includes(op || "") ? "admin" : undefined,
+    );
+    const actor = actorOf(user);
     if (op === "history")
       return json(await db.select().from(history).orderBy(desc(history.id)));
     if (op === "list" || op === "export") {
@@ -194,6 +195,8 @@ export async function POST(req: NextRequest) {
     });
     return json({ ok: true });
   } catch (e) {
+    const known = fromBody(e);
+    if (known) return known;
     if (e instanceof InputError) return fail(e.message);
     if ((e as { cause?: { code?: string } }).cause?.code === "23505")
       return fail(

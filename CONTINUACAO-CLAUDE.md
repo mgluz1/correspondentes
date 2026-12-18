@@ -64,3 +64,11 @@ A publicação em produção e a importação de dados reais continuam condicion
 
 - Com autorização expressa do responsável, a branch `production` do Neon recebeu a tabela `gelic_contracts`, os grants do papel `gelic_app` (tabela e sequência) e os 80 registros da planilha real (43 contratos, 35 aditivos, 2 convênios), cada um com entrada "Importação" no histórico. A branch `desenvolvimento` tem a tabela vazia.
 - O módulo foi publicado na `main`. As inconsistências da planilha de origem continuam como estavam e devem ser revisadas pela tela.
+
+## Fase 1: acesso com login (18/12/2026)
+
+- Contexto de produto: `GELIC-Correspondentes-contexto.md` (v1.1), com portal público, painel privado, documentos e acompanhamento em quatro fases. O `DOCUMENTOS.pdf` de exemplo tem documentos pessoais: não entra no repositório nem em testes.
+- Implementado: login por e-mail e senha, sessão em cookie, perfis `admin` e `analista`, convites com código de primeiro acesso, redefinição, desativação, troca de senha, bloqueio por tentativas e histórico com o nome de quem agiu. Arquivos: `lib/auth.ts`, `app/api/auth`, `app/api/users`, `app/account.tsx`; tabelas `gelic_users` e `gelic_sessions` no `schema.sql`; teste `tests/auth.mjs`. Os demais testes entram com um administrador fictício (`tests/support/session.mjs`).
+- Instalação: o primeiro administrador é criado na tela de entrada com `GELIC_SETUP_CODE`, que o responsável define no servidor.
+- Para ativar na produção é preciso, nesta ordem: aplicar as duas tabelas novas no Neon (`production` e `desenvolvimento`) com permissão para `gelic_app`, definir `GELIC_SETUP_CODE` na Vercel (Production e Preview) e publicar a `main`. Até o administrador ser criado o sistema não abre a ninguém.
+- Fora desta fase: envio de e-mail (a entrega do código é manual), autenticação em dois fatores e registro de entradas e saídas no histórico.

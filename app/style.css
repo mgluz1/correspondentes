@@ -501,6 +501,7 @@ td.empty {
   }
   header .wrap {
     gap: 8px;
+    flex-wrap: wrap;
   }
   header img {
     width: 78px;
@@ -508,6 +509,8 @@ td.empty {
   .areas {
     margin-left: 0;
     gap: 2px;
+    order: 3;
+    flex-basis: 100%;
   }
   .areas a {
     padding: 8px;
@@ -724,4 +727,84 @@ textarea {
   list-style: disc;
   color: var(--amber);
   font-size: 12px;
+}
+
+/* Acesso */
+.login {
+  max-width: 440px;
+  margin: 8vh auto 0;
+  padding: 32px;
+}
+.login h1 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+.login form {
+  margin-top: 22px;
+}
+.login form > button.primary {
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+.login .switch {
+  margin-top: 18px;
+  text-align: center;
+}
+button.link {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 4px;
+  color: var(--green-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.invite {
+  display: grid;
+  grid-template-columns: 1fr 1fr 150px auto;
+  gap: 12px;
+  align-items: end;
+}
+.invite label,
+.invite button {
+  margin-bottom: 16px;
+}
+.issued code {
+  font-family: "JetBrains Mono Variable", monospace;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.people article {
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.people .actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.people .actions select {
+  width: auto;
+}
+.people .chip {
+  margin-left: 6px;
+}
+.people .chip:last-child {
+  margin-left: 0;
+}
+@media (max-width: 720px) {
+  .invite {
+    grid-template-columns: 1fr;
+  }
+  .login {
+    margin-top: 2vh;
+    padding: 22px;
+  }
 }

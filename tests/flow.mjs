@@ -8,6 +8,7 @@ import { connect } from "../database.mjs";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
+import { SETUP, installAdmin, sign } from "./support/session.mjs";
 
 test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   assert.ok(
@@ -52,6 +53,7 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
         DATABASE_URL: "",
         FICHARIO_API_KEY: "",
         GELIC_IMPORT: "enabled",
+        GELIC_SETUP_CODE: SETUP,
         GELIC_MOCK_URL: "http://127.0.0.1:3580",
       },
     },
@@ -71,7 +73,9 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
     executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   });
   t.after(() => browser.close());
-  const p = await browser.newPage();
+  const context = await browser.newContext();
+  await sign(context, url, await installAdmin(url));
+  const p = await context.newPage();
   p.setDefaultTimeout(5000);
   p.on("pageerror", (e) => console.error(e.message));
   const api = (op, data = {}) =>
@@ -191,7 +195,7 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   if (process.env.GELIC_SCREENSHOTS)
     await p.screenshot({ path: "/tmp/dashboard.png" });
   await click("Histórico");
-  await p.getByText("Exclusão • Acesso sem login").waitFor();
+  await p.getByText("Exclusão • Admin Teste (admin@teste.local)").waitFor();
   await p.keyboard.press("Escape");
   await p.reload(); await p.getByText("Novo registro", {exact:true}).waitFor();
 });

@@ -16,6 +16,8 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
+  Users as UsersIcon,
+  UserRound,
 } from "lucide-react";
 import {
   type Entry,
@@ -26,6 +28,7 @@ import {
   validCnpj,
 } from "../lib/model";
 import Contracts, { ContractSummary } from "./contracts";
+import { Login, AccountDialog, UsersDialog, authCall, type User } from "./account";
 import type { Contract } from "../lib/contracts";
 
 type Change = {
@@ -33,9 +36,10 @@ type Change = {
   action: string;
   actor: string;
   at: string;
-  previous?: Entry | Contract;
-  current?: Entry | Contract;
+  previous?: Entry | Contract | Person;
+  current?: Entry | Contract | Person;
 };
+type Person = { name: string; email: string; role: string };
 const blank = () =>
   ({ name: "", number: "", entered: today(), done: null }) as Entry &
     Partial<RecordRow>;
@@ -49,11 +53,18 @@ async function api(op: string, data: unknown = {}, signal?: AbortSignal) {
   if (r.ok && op === "export") return r.blob();
   const body = await r.json();
   if (!r.ok) {
+    if (r.status === 401) dispatchEvent(new Event("gelic-401"));
     throw Error(body.error);
   }
   return body;
 }
-function Any({ row }: { row: Entry | Contract }) {
+function Any({ row }: { row: Entry | Contract | Person }) {
+  if ("email" in row)
+    return (
+      <p>
+        <strong>{row.name}</strong> · {row.email} · {row.role}
+      </p>
+    );
   return "party" in row ? <ContractSummary row={row} /> : <Summary row={row} />;
 }
 function Summary({ row }: { row: Entry }) {
@@ -65,7 +76,9 @@ function Summary({ row }: { row: Entry }) {
     </p>
   );
 }
-export default function Page() {
+function Panel({ user, onExit }: { user: User; onExit: () => void }) {
+  const admin = user.role === "admin";
+  const [account, setAccount] = useState<"" | "account" | "users">("");
   const [rows, setRows] = useState<RecordRow[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -251,10 +264,24 @@ export default function Page() {
             <History />
             <span className="hide-sm">Histórico</span>
           </button>
+          {admin && (
+            <button title="Usuários" onClick={() => setAccount("users")}>
+              <UsersIcon />
+              <span className="hide-sm">Usuários</span>
+            </button>
+          )}
+          <button
+            title={"Minha conta · " + user.name}
+            aria-label="Conta"
+            onClick={() => setAccount("account")}
+          >
+            <UserRound />
+            <span className="hide-sm">Conta</span>
+          </button>
         </div>
       </header>
       {area === "contratos" ? (
-        <Contracts />
+        <Contracts admin={admin} />
       ) : (
       <main className="wrap py-8">
         <h1 className="sr-only">GELIC Correspondentes</h1>
@@ -280,16 +307,18 @@ export default function Page() {
             ))}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => {
-                setFile(undefined);
-                setPreview([]);
-                open("import");
-              }}
-            >
-              <Upload />
-              Importar
-            </button>
+            {admin && (
+              <button
+                onClick={() => {
+                  setFile(undefined);
+                  setPreview([]);
+                  open("import");
+                }}
+              >
+                <Upload />
+                Importar
+              </button>
+            )}
             <button
               onClick={() =>
                 run(async () => {
@@ -431,12 +460,14 @@ export default function Page() {
                         <button title="Editar" onClick={() => open("save", r)}>
                           <Pencil />
                         </button>
-                        <button
-                          title="Excluir"
-                          onClick={() => open("delete", r)}
-                        >
-                          <Trash2 />
-                        </button>
+                        {admin && (
+                          <button
+                            title="Excluir"
+                            onClick={() => open("delete", r)}
+                          >
+                            <Trash2 />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -664,6 +695,32 @@ export default function Page() {
           )}
         </form>
       </dialog>
+      {account === "account" && (
+        <AccountDialog user={user} onClose={() => setAccount("")} onExit={onExit} />
+      )}
+      {account === "users" && <UsersDialog onClose={() => setAccount("")} />}
     </>
   );
+}
+export default function Page() {
+  const [auth, setAuth] = useState<{ user: User | null; install?: boolean }>();
+  useEffect(() => {
+    authCall("me")
+      .then(setAuth)
+      .catch(() => setAuth({ user: null }));
+    const expired = () => setAuth({ user: null });
+    addEventListener("gelic-401", expired);
+    return () => removeEventListener("gelic-401", expired);
+  }, []);
+  if (!auth)
+    return (
+      <main className="wrap py-8">
+        <p className="muted" role="status">
+          Carregando…
+        </p>
+      </main>
+    );
+  if (!auth.user)
+    return <Login install={auth.install} onDone={(user) => setAuth({ user })} />;
+  return <Panel user={auth.user} onExit={() => setAuth({ user: null })} />;
 }
