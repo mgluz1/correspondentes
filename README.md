@@ -21,6 +21,18 @@ Cole o CNPJ numérico com ou sem máscara. A entrada usa o dia de Brasília. Uma
 
 A exportação inclui todos os registros, independentemente dos filtros. O XLSX tem uma aba Planilha1, com NOME DA EMPRESA, CNPJ, DATA DE ENTRADA e DATA DE CONCLUSÃO NO SEI. O segundo bloco MUNICÍPIO / PROCESSO começa na linha 43 ou depois da lista de empresas. Datas aceitam células Excel e texto dd/mm/aaaa ou dd-mm-aaaa. A prévia mostra inversões de datas legadas antes de confirmar. Duplicatas são ignoradas sem atualizar registros existentes. A importação é transacional, limitada a 2 MB e 5.000 linhas.
 
+## Contratos
+
+A área Contratos (link no cabeçalho, ou /#contratos) substitui o trabalho manual na "Planilha de Relação de Contratos, Termos Aditivos e Convênios" sem tirá-la do Excel: o sistema guarda os registros na tabela gelic_contracts e Exportar gera o XLSX com o mesmo layout (abas CONTRATOS, ADITIVOS e CONVÊNIOS - ano, títulos, colunas, larguras, cores e formatos de moeda e data da planilha original).
+
+- Abas Contratos, Aditivos e Convênios, cada uma com contagem, pesquisa (contratada ou município, objeto, número, processo, CNPJ, gestor) e filtro por vigência: Vigentes, A vencer (até 90 dias) e Encerrados.
+- O painel mostra o valor anual dos vigentes e os três próximos vencimentos; clicar em um abre a edição.
+- O formulário sugere o próximo número (00X/ano), consulta o CNPJ pelo Fichário ou pela BrasilAPI, aceita valor em formato brasileiro (12.345,67) ou texto ("SEM VALOR DEFINIDO") e vigência sem data ("Até o término do evento"). Em contratos, a tramitação na GELIC calcula os dias automaticamente, como as colunas DATAS e Cálculo de Tempo.
+- Importar lê a planilha original (até 4 MB), mostra uma prévia com as inconsistências encontradas (dias que não batem com as datas, datas invertidas, valores e vigências em texto, CNPJ fora do padrão) e só grava com GELIC_IMPORT=enabled. Registros repetidos (tipo, processo, número e parte) são ignorados.
+- Cadastro, edição e exclusão entram no Histórico.
+
+Antes de usar em uma base existente, aplique novamente o schema.sql (npm run db): ele só cria a tabela nova.
+
 ## Teste isolado
 
-Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon, ao Fichário ou à BrasilAPI reais é necessária: tests/lookup.mjs cobre o fallback com servidores simulados nas portas 3591 a 3594. Não use GELIC_MOCK_BRASIL_URL em produção.
+Com PostgreSQL local descartável e Chromium disponíveis, execute npm run build e depois GELIC_TEST_SOCKET=/caminho/do/socket/.s.PGSQL.5432 npm test. O teste usa o banco postgres com o usuário local, cria e remove um esquema aleatório, inicia o Next na porta 3579 e um Fichário simulado na 3580. Use CHROMIUM_PATH para mudar /usr/bin/chromium. Nenhuma chamada ao Neon, ao Fichário ou à BrasilAPI reais é necessária: tests/lookup.mjs cobre o fallback com servidores simulados nas portas 3591 a 3594, e tests/contracts.mjs monta uma planilha de contratos fictícia, importa, edita, exclui e confere o layout exportado (porta 3595). Não use GELIC_MOCK_BRASIL_URL em produção.

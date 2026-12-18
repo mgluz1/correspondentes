@@ -52,3 +52,10 @@ A publicação em produção e a importação de dados reais continuam condicion
 - A pedido do responsável, a Vercel Authentication passou de "todos os deployments" para a proteção padrão (`prod_deployment_urls_and_all_previews`). O domínio de produção `https://gelic-correspondentes.vercel.app` ficou público. Os Previews e as URLs individuais de cada deployment continuam exigindo login na Vercel.
 - O app não tem login: qualquer pessoa com o link vê, altera, exclui e exporta os registros reais. O histórico registra tudo como "Acesso sem login".
 - Para voltar a fechar, defina a proteção de novo como "todos os deployments" nas configurações de Deployment Protection do projeto.
+
+## Módulo de contratos (18/12/2026)
+
+- A pedido do responsável, a "Planilha de Relação de Contratos, Termos Aditivos e Convênios - 2026" foi adaptada ao sistema: área Contratos com abas Contratos, Aditivos e Convênios, filtro por vigência, alertas de vencimento (90 dias), formulário com CNPJ automático e cálculo dos dias de tramitação. A planilha continua no Excel: Exportar gera o XLSX no layout original.
+- Arquivos: lib/contracts.ts (modelo, sem ExcelJS, usado no cliente), lib/contracts-sheet.ts (leitura e escrita do XLSX, só servidor), app/api/contracts/route.ts, app/contracts.tsx, tabela gelic_contracts em schema.sql, teste tests/contracts.mjs com dados fictícios.
+- A planilha real foi lida apenas em prévia local, sem gravar em banco: 80 linhas (43 contratos, 35 aditivos, 2 convênios), com 12 valores em texto, 6 vigências em texto, 7 tramitações com data final anterior à inicial, várias contagens de dias divergentes das datas e 2 CNPJs fora do padrão. O arquivo não está no repositório.
+- Pendente, com autorização: aplicar schema.sql nas branches desenvolvimento e production do Neon (cria só gelic_contracts; o papel gelic_app precisa de grant na tabela e na sequência), importar a planilha real e publicar na main. Lembrar que o domínio de produção é público e sem login: os contratos ficariam visíveis para quem tiver o link.

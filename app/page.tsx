@@ -25,14 +25,16 @@ import {
   today,
   validCnpj,
 } from "../lib/model";
+import Contracts, { ContractSummary } from "./contracts";
+import type { Contract } from "../lib/contracts";
 
 type Change = {
   id: number;
   action: string;
   actor: string;
   at: string;
-  previous?: Entry;
-  current?: Entry;
+  previous?: Entry | Contract;
+  current?: Entry | Contract;
 };
 const blank = () =>
   ({ name: "", number: "", entered: today(), done: null }) as Entry &
@@ -50,6 +52,9 @@ async function api(op: string, data: unknown = {}, signal?: AbortSignal) {
     throw Error(body.error);
   }
   return body;
+}
+function Any({ row }: { row: Entry | Contract }) {
+  return "party" in row ? <ContractSummary row={row} /> : <Summary row={row} />;
 }
 function Summary({ row }: { row: Entry }) {
   return (
@@ -73,6 +78,16 @@ export default function Page() {
   const [changes, setChanges] = useState<Change[]>([]),
     [file, setFile] = useState<File>(),
     [preview, setPreview] = useState<Entry[]>([]);
+  const [area, setArea] = useState<"correspondentes" | "contratos">(
+    "correspondentes",
+  );
+  useEffect(() => {
+    const read = () =>
+      setArea(location.hash === "#contratos" ? "contratos" : "correspondentes");
+    read();
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
   const [query, search] = useState(""),
     [status, filter] = useState(0),
     [kind, setKind] = useState("14"),
@@ -205,12 +220,27 @@ export default function Page() {
       <header>
         <div className="wrap flex items-center gap-4">
           <img src="/goias.png" width="112" alt="GoiásFomento" />
-          <div className="hidden sm:block border-l pl-4 border-stone-200">
-            <strong className="display text-lg">GELIC Correspondentes</strong>
+          <div className="hidden md:block border-l pl-4 border-stone-200">
+            <strong className="display text-lg">Controle GELIC</strong>
             <p className="muted text-xs">Gerência de Licitações e Contratos</p>
           </div>
+          <nav className="areas" aria-label="Área">
+            <a
+              href="#correspondentes"
+              aria-current={area === "correspondentes" ? "page" : undefined}
+            >
+              Correspondentes
+            </a>
+            <a
+              href="#contratos"
+              aria-current={area === "contratos" ? "page" : undefined}
+            >
+              Contratos
+            </a>
+          </nav>
           <button
             className="ml-auto"
+            title="Histórico"
             onClick={() =>
               run(async () => {
                 setChanges(await api("history"));
@@ -219,10 +249,13 @@ export default function Page() {
             }
           >
             <History />
-            Histórico
+            <span className="hide-sm">Histórico</span>
           </button>
         </div>
       </header>
+      {area === "contratos" ? (
+        <Contracts />
+      ) : (
       <main className="wrap py-8">
         <h1 className="sr-only">GELIC Correspondentes</h1>
         <div className="top">
@@ -341,7 +374,7 @@ export default function Page() {
             </div>
           </div>
           <div className="overflow-auto">
-            <table>
+            <table className="records">
               <thead>
                 <tr>
                   {columns.map(([k, label]) => {
@@ -439,6 +472,7 @@ export default function Page() {
           </footer>
         </section>
       </main>
+      )}
       <dialog ref={dialog} onCancel={() => show("")} aria-label={titles[modal]}>
         <div className="flex items-center mb-6">
           <h2>{titles[modal]}</h2>
@@ -544,13 +578,13 @@ export default function Page() {
                     {c.previous && (
                       <>
                         <small>Antes</small>
-                        <Summary row={c.previous} />
+                        <Any row={c.previous} />
                       </>
                     )}
                     {c.current && (
                       <>
                         <small>Depois</small>
-                        <Summary row={c.current} />
+                        <Any row={c.current} />
                       </>
                     )}
                   </article>

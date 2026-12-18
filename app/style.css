@@ -432,65 +432,296 @@ td.empty {
     padding: 9px;
     font-size: 12px;
   }
-  thead,
-  thead tr {
+  :is(.records, .ct) thead,
+  :is(.records, .ct) thead tr {
     display: flex;
     flex-wrap: wrap;
   }
-  thead tr {
+  :is(.records, .ct) thead tr {
     gap: 6px 16px;
     padding: 10px 16px;
     width: 100%;
   }
-  thead th {
+  :is(.records, .ct) thead th {
     border: 0;
     padding: 0;
     background: none;
     font-size: 12px;
   }
-  thead th:nth-last-child(-n + 2) {
+  :is(.records, .ct) thead th:nth-last-child(-n + 2) {
     display: none;
   }
-  thead {
+  :is(.records, .ct) thead {
     background: var(--surface-2);
     border-top: 1px solid var(--line);
   }
-  tbody tr {
+  :is(.records, .ct) tbody tr {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 3px 12px;
     padding: 14px 16px;
     border-top: 1px solid var(--line);
   }
-  tbody td {
+  :is(.records, .ct) tbody td {
     border: 0;
     padding: 0;
     white-space: normal;
   }
-  tbody td:first-child {
+  :is(.records, .ct) tbody td:first-child {
     grid-column: 1 / -1;
     min-width: 0;
     font-size: 14px;
   }
-  tbody td[data-label],
-  tbody td:nth-child(5) {
+  :is(.records, .ct) tbody td[data-label],
+  :is(.records, .ct) tbody td:nth-child(5) {
     grid-column: 1;
     font-size: 12px;
   }
-  tbody td[data-label]:before {
+  :is(.records, .ct) tbody td[data-label]:before {
     content: attr(data-label) " ";
     color: var(--muted);
     font-family: "Inter Variable", sans-serif;
   }
-  tbody td:nth-child(5) {
+  :is(.records, .ct) tbody td:nth-child(5) {
     margin-top: 6px;
   }
-  tbody td:last-child {
+  :is(.records, .ct) tbody td:last-child {
     grid-column: 2;
     grid-row: 2 / span 4;
     align-self: center;
   }
-  tbody td:last-child > div {
+  :is(.records, .ct) tbody td:last-child > div {
     flex-direction: column;
   }
+  .ct tbody td:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+  .ct tbody td:last-child {
+    grid-row: 3 / span 3;
+  }
+  header .wrap {
+    gap: 8px;
+  }
+  header img {
+    width: 78px;
+  }
+  .areas {
+    margin-left: 0;
+    gap: 2px;
+  }
+  .areas a {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .hide-sm {
+    display: none;
+  }
+  .upcoming {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Áreas (cabeçalho) */
+.areas {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+.areas a {
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.areas a:hover {
+  color: var(--green);
+  background: var(--green-tint);
+}
+.areas a[aria-current="page"] {
+  color: var(--green);
+  background: var(--green-tint);
+  box-shadow: inset 0 -2px var(--green-2);
+}
+
+/* Tabela de contratos */
+.ct td {
+  vertical-align: top;
+  white-space: normal;
+}
+.ct td:first-child {
+  min-width: 120px;
+  max-width: 180px;
+}
+.ct td:nth-child(2) {
+  min-width: 260px;
+  max-width: 460px;
+}
+.ct td:nth-child(3) {
+  white-space: nowrap;
+}
+.ct td:nth-child(4) {
+  min-width: 150px;
+}
+.ct td:nth-child(5) {
+  min-width: 150px;
+}
+.ct td small {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ct td strong {
+  font-weight: 600;
+}
+.clamp1,
+.clamp2,
+.note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.clamp1 {
+  -webkit-line-clamp: 1;
+}
+.note {
+  font-size: 12px;
+  line-height: 1.4;
+  max-width: 220px;
+}
+.chip {
+  display: inline-block;
+  margin-top: 4px;
+  border-radius: 20px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ct td .num + .chip {
+  display: block;
+  width: fit-content;
+}
+.chip.active {
+  background: var(--green-tint);
+  color: var(--green-2);
+}
+.chip.soon {
+  background: var(--amber-tint);
+  color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber-line);
+}
+.chip.ended {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.area {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--blue);
+  background: var(--blue-tint);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.ct tbody tr {
+  cursor: default;
+}
+.tally .warn {
+  color: var(--amber);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.facts strong {
+  color: var(--ink);
+}
+.upcoming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.due {
+  flex-direction: column;
+  align-items: start;
+  gap: 0;
+  padding: 6px 12px;
+  border-color: var(--amber-line);
+  background: var(--amber-tint);
+  text-align: left;
+  max-width: 260px;
+}
+.due strong {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.due span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--amber);
+}
+.due:hover:not(:disabled) {
+  background: var(--amber-tint);
+  color: inherit;
+  border-color: var(--amber);
+}
+
+/* Formulário de contratos */
+dialog.wide {
+  width: min(94%, 760px);
+}
+fieldset {
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  margin: 0 0 6px;
+}
+fieldset:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+legend {
+  font-weight: 600;
+  color: var(--green-2);
+  padding-right: 8px;
+  margin-bottom: 10px;
+}
+textarea {
+  width: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-weight: 400;
+  resize: vertical;
+}
+.elapsed {
+  margin-bottom: 16px;
+  padding: 10px 0;
+}
+.elapsed b {
+  font: 600 26px/1 "Fraunces Variable", Georgia, serif;
+  color: var(--ink);
+}
+.warns {
+  margin: 4px 0 0 18px;
+  list-style: disc;
+  color: var(--amber);
+  font-size: 12px;
 }
