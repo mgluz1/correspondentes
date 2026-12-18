@@ -46,3 +46,9 @@ A publicação em produção e a importação de dados reais continuam condicion
 - Acesso: no plano Hobby só a conta dona do projeto passa pela Vercel Authentication. Para liberar colegas, é preciso convidá-los em um plano pago ou colocar a aplicação atrás de um proxy do órgão. O app não tem login: quem alcança a aplicação vê e altera os registros reais.
 - Reversão: promova um deployment anterior pela Vercel (rollback). Dados: a branch `production` do Neon permite restaurar a um instante anterior.
 - Pendente: validar ao vivo, com a conta autorizada, o cadastro, a recarga, a exportação e o bloqueio de visitantes anônimos em `/` e `/api`; revisar datas possivelmente invertidas (dia e mês) vindas da planilha; manter `GELIC_IMPORT=disabled`.
+
+## Link público (18/12/2026)
+
+- A pedido do responsável, a Vercel Authentication passou de "todos os deployments" para a proteção padrão (`prod_deployment_urls_and_all_previews`). O domínio de produção `https://gelic-correspondentes.vercel.app` ficou público. Os Previews e as URLs individuais de cada deployment continuam exigindo login na Vercel.
+- O app não tem login: qualquer pessoa com o link vê, altera, exclui e exporta os registros reais. O histórico registra tudo como "Acesso sem login".
+- Para voltar a fechar, defina a proteção de novo como "todos os deployments" nas configurações de Deployment Protection do projeto.
