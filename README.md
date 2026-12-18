@@ -29,6 +29,23 @@ Todas as rotas da API exigem sessão, e o servidor confere o perfil em cada cham
 
 Antes de usar em uma base existente, aplique novamente o schema.sql e dê ao papel da aplicação permissão nas tabelas gelic_users e gelic_sessions.
 
+## Portal público de correspondentes (Fase 2, em desenvolvimento)
+
+Rotas abertas, sem login, em `/portal`: início, solicitação guiada em 5 passos, guia do cadastro no SEI e página
+de acompanhamento ("em breve"). O painel interno continua em `/`.
+
+- `POST /api/portal?op=submit` grava a solicitação em `gelic_requests` e devolve o protocolo (`GC-AAAA-XXXXXX`).
+  Exige o cabeçalho `x-gelic: 1` e mesma origem. Não existe rota pública de consulta ou listagem: o protocolo,
+  sozinho, não dá acesso a nada.
+- Proteções: campo isca contra robôs, limite por acesso (`GELIC_PORTAL_LIMIT`, padrão 8 por hora; o IP é guardado só
+  como hash) e um CNPJ não pode ter duas solicitações em andamento.
+- O formulário guarda as respostas só na memória da página: nada em `localStorage`, `sessionStorage` ou cookies.
+- As listas de documentos por tipo de entidade estão em `lib/portal.ts` e são **preliminares**: a GELIC precisa
+  validar cada uma. A lista municipal não vale para todos os tipos.
+- Páginas com `noindex` e faixa "portal em desenvolvimento, não envie dados reais" até a GoiásFomento autorizar.
+- O guia do SEI resume `como_se_cadastrar-externo.php`; não há integração com o SEI e o portal nunca pede senha,
+  selfie ou token.
+
 ## Rotina
 
 A tela tem duas abas: Correspondentes (empresas, com CNPJ) e Termos de Adesão (municípios, com processo de 15 dígitos). Cada aba tem contadores, pesquisa e situação próprios, e Novo registro abre o formulário do tipo da aba ativa. A exportação continua em um único XLSX com os dois blocos.

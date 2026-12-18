@@ -72,3 +72,20 @@ A publicação em produção e a importação de dados reais continuam condicion
 - Instalação: o primeiro administrador é criado na tela de entrada com `GELIC_SETUP_CODE`, que o responsável define no servidor.
 - Para ativar na produção é preciso, nesta ordem: aplicar as duas tabelas novas no Neon (`production` e `desenvolvimento`) com permissão para `gelic_app`, definir `GELIC_SETUP_CODE` na Vercel (Production e Preview) e publicar a `main`. Até o administrador ser criado o sistema não abre a ninguém.
 - Fora desta fase: envio de e-mail (a entrega do código é manual), autenticação em dois fatores e registro de entradas e saídas no histórico.
+
+## Portal público de correspondentes (18/12/2026)
+
+Pedido do usuário: deixar o login para depois e focar nas telas, principalmente o portal público.
+
+- Feito na branch de trabalho (Preview), **fora do `main`**: `app/portal/` (início, `solicitar`, `sei`, `acompanhar`),
+  `lib/portal.ts` (validação e listas preliminares), `app/api/portal/route.ts` (somente `op=submit`),
+  tabela `gelic_requests` em `schema.sql` e `tests/portal.mjs` (porta 3597).
+- A tabela `gelic_requests` foi aplicada na branch Neon `desenvolvimento`. **Não** foi aplicada em produção.
+- O login (Fase 1) segue pronto e também fora do `main`. Produção continua pública e sem login. Para ativá-lo:
+  o usuário define `GELIC_SETUP_CODE` (Sensível) na Vercel, publica `main` e cria o primeiro administrador.
+- Pendente: tela interna "Solicitações" no painel, upload de documentos com armazenamento privado, envio de e-mail
+  (verificação e avisos) e acompanhamento por link seguro ou código temporário (Fases 3 e 4).
+- Antes de abrir ao público: GELIC valida as listas de documentos, a GoiásFomento autoriza o texto e a abertura,
+  e produção recebe a tabela `gelic_requests` com permissões para `gelic_app`.
+- Cuidado com nomes de classe CSS: `.bar` e `.progress` já existem no painel (por isso o portal usa `.pbar` e
+  `.pstages`, sempre dentro de `.portal`).

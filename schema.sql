@@ -38,3 +38,18 @@ create table if not exists gelic_sessions (
  created timestamptz not null default now()
 );
 create index if not exists gelic_sessions_user on gelic_sessions(user_id);
+create table if not exists gelic_requests (
+ id serial primary key,
+ protocol text not null unique,
+ kind text not null check (kind in ('empresa','municipio','outra')),
+ name text not null, cnpj text not null, city text not null default '',
+ rep_name text not null, rep_role text not null default '',
+ rep_email text not null, rep_phone text not null default '',
+ sei text not null check (sei in ('tem','vai')),
+ status text not null default 'recebida',
+ ip_hash text not null default '',
+ created timestamptz not null default now()
+);
+create unique index if not exists gelic_requests_open on gelic_requests(cnpj)
+ where status in ('recebida','em_analise','com_pendencias','conferida','encaminhada');
+create index if not exists gelic_requests_ip on gelic_requests(ip_hash, created);
