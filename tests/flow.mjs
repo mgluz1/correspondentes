@@ -91,6 +91,11 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   const click = (label) =>
     p.getByRole("button", { name: label, exact: true }).click();
   const field = (label) => p.getByLabel(label, { exact: true });
+  const situation = (label) =>
+    p
+      .getByRole("group", { name: "Filtrar por situação" })
+      .getByRole("button", { name: new RegExp("^" + label) })
+      .click();
   assert.equal(await p.locator("input[type=password]").count(), 0);
   await p.getByText("Novo registro", { exact: true }).waitFor();
   const initial = await (await api("list")).json();
@@ -117,7 +122,7 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   await p.getByTitle("Editar", { exact: true }).click();
   await field("Nome da empresa").fill(name + " A");
   await click("Salvar");
-  await p.getByText(name + " A", { exact: true }).waitFor();
+  await p.getByRole("cell", { name: name + " A", exact: true }).waitFor();
   assert.equal((await api("delete", row)).status(), 400);
   await p
     .getByRole("row")
@@ -126,12 +131,12 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
     .click();
   await click("Confirmar");
   await p.locator("td .ok").waitFor();
-  await field("Situação").selectOption("2");
+  await situation("Concluídos");
   assert.equal(await p.locator("tbody tr").count(), 1);
   await field("Pesquisar").fill("inexistente");
   await p.getByText(/Nenhum resultado/).waitFor();
   await field("Pesquisar").fill("");
-  await field("Situação").selectOption("0");
+  await situation("Todos");
   await p.locator("th").getByText("Entrada", { exact: true }).click();
   assert.match(await p.locator("tbody tr").first().innerText(), /29\/02\/2024/);
   const download = p.waitForEvent("download");

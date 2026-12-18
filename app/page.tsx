@@ -2,8 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Plus,
-  Clock3,
-  CheckCircle2,
   FolderOpen,
   History,
   Download,
@@ -179,7 +177,12 @@ export default function Page() {
     );
   const scope = rows.filter((r) => r.number.length === Number(kind)),
     terms = kind === "15",
-    done = scope.filter((r) => r.done).length;
+    done = scope.filter((r) => r.done).length,
+    oldest = scope
+      .filter((r) => !r.done)
+      .sort((a, b) => a.entered.localeCompare(b.entered))[0],
+    age = (d: string) =>
+      Math.max(0, Math.round((Date.parse(today()) - Date.parse(d)) / 864e5));
   const sections = [
     ["14", "Correspondentes"],
     ["15", "Termos de Adesão"],
@@ -220,11 +223,28 @@ export default function Page() {
           </button>
         </div>
       </header>
-      <main className="wrap py-9">
-        <div className="flex gap-3 justify-between items-center flex-wrap mb-6">
-          <div>
-            <p className="eyebrow">GELIC • Gestão de processos</p>
-            <h1>Correspondentes</h1>
+      <main className="wrap py-8">
+        <h1 className="sr-only">GELIC Correspondentes</h1>
+        <div className="top">
+          <div className="tabs" role="tablist" aria-label="Seção">
+            {sections.map(([value, label]) => (
+              <button
+                key={value}
+                role="tab"
+                aria-selected={kind === value}
+                onClick={() => {
+                  setKind(value);
+                  filter(0);
+                  search("");
+                  go(0);
+                }}
+              >
+                {label}
+                <span className="count">
+                  {rows.filter((r) => r.number.length === Number(value)).length}
+                </span>
+              </button>
+            ))}
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -257,50 +277,47 @@ export default function Page() {
             </button>
           </div>
         </div>
-        <div className="tabs" role="tablist" aria-label="Seção">
-          {sections.map(([value, label]) => (
-            <button
-              key={value}
-              role="tab"
-              aria-selected={kind === value}
-              onClick={() => {
-                setKind(value);
-                filter(0);
-                search("");
-                go(0);
-              }}
-            >
-              {label}
-              <span className="count mono">
-                {rows.filter((r) => r.number.length === Number(value)).length}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-3 gap-2 sm:gap-5 mb-6">
-          {["Total de registros", "Pendentes", "Concluídos"].map((label, i) => {
-            const Icon = [FolderOpen, Clock3, CheckCircle2][i];
-            return (
-              <button
-                key={i}
-                className={"stat st" + i}
-                aria-pressed={status === i}
-                onClick={() => {
-                  filter(i);
-                  go(0);
-                }}
-              >
-                <span>
-                  <Icon />
-                </span>
-                <div>
+        <section className="panel progress" aria-label="Situação da seção">
+          <div className="progress-head">
+            <p className="tally">
+              <b>{done}</b> de <b>{scope.length}</b>{" "}
+              {terms ? "termos concluídos" : "processos concluídos"} no SEI
+            </p>
+            <div className="segments" role="group" aria-label="Filtrar por situação">
+              {["Todos", "Pendentes", "Concluídos"].map((label, i) => (
+                <button
+                  key={i}
+                  aria-pressed={status === i}
+                  onClick={() => {
+                    filter(i);
+                    go(0);
+                  }}
+                >
                   {label}
-                  <b>{[scope.length, scope.length - done, done][i]}</b>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  <span>{[scope.length, scope.length - done, done][i]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div
+            className="bar"
+            role="img"
+            aria-label={
+              scope.length
+                ? Math.round((done / scope.length) * 100) + "% concluído"
+                : "Sem registros"
+            }
+          >
+            <i style={{ width: (scope.length ? (done / scope.length) * 100 : 0) + "%" }} />
+          </div>
+          <p className="muted oldest">
+            {oldest
+              ? <>Pendência mais antiga: <strong>{oldest.name}</strong>, aberta há {age(oldest.entered)} dias, desde {br(oldest.entered)}.</>
+              : scope.length
+                ? "Nenhuma pendência nesta seção."
+                : "Nenhum registro nesta seção ainda."}
+          </p>
+        </section>
         {!modal && error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         <section className="panel">
@@ -322,18 +339,6 @@ export default function Page() {
                 }}
               />
             </div>
-            <select
-              aria-label="Situação"
-              value={status}
-              onChange={(e) => {
-                filter(+e.target.value);
-                go(0);
-              }}
-            >
-              <option value="0">Todas as situações</option>
-              <option value="1">Pendentes</option>
-              <option value="2">Concluídos</option>
-            </select>
           </div>
           <div className="overflow-auto">
             <table>
@@ -369,13 +374,16 @@ export default function Page() {
                 {list.slice(page * 10, page * 10 + 10).map((r) => (
                   <tr key={r.id}>
                     <td className="font-semibold">{r.name}</td>
-                    <td className="mono">{format(r.number)}</td>
-                    <td>{br(r.entered)}</td>
-                    <td>{br(r.done)}</td>
+                    <td className="mono" data-label={columns[1][1]}>{format(r.number)}</td>
+                    <td className="num" data-label="Entrada">{br(r.entered)}</td>
+                    <td className={r.done ? "num" : "num empty"} data-label="SEI">{br(r.done)}</td>
                     <td>
                       <span className={r.done ? "badge ok" : "badge"}>
                         {r.done ? "Concluído" : "Pendente"}
                       </span>
+                      {!r.done && (
+                        <span className="age">há {age(r.entered)} dias</span>
+                      )}
                     </td>
                     <td>
                       <div className="flex justify-end">
@@ -411,7 +419,7 @@ export default function Page() {
                 : "Nenhum registro nesta seção. Clique em Novo registro para começar."}
             </div>
           )}
-          <footer className="flex items-center gap-2 p-4 muted">
+          <footer className="flex items-center gap-2 px-4 py-3 muted">
             <span className="mr-auto">{list.length} registro(s)</span>
             <button
               title="Anterior"
