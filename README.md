@@ -46,6 +46,22 @@ de acompanhamento ("em breve"). O painel interno continua em `/`.
 - O guia do SEI resume `como_se_cadastrar-externo.php`; não há integração com o SEI e o portal nunca pede senha,
   selfie ou token.
 
+## Solicitações (painel interno)
+
+Área `#solicitacoes` do painel, só para quem tem sessão (administrador e analista). Mostra os pedidos recebidos pelo
+portal público: resumo por situação, filtros, busca (entidade, CNPJ, protocolo, pessoa), detalhe com os dados da
+entidade e do representante, mudança de status, responsável, número do processo SEI, observações internas e histórico.
+
+- Fluxo: Recebida → Em análise ⇄ Com pendências → Documentação conferida → Encaminhada ao SEI → Concluída no SEI,
+  com Cancelar/arquivar a qualquer momento. As regras ficam em `lib/portal.ts` (`moves`, `reasonNeeded`) e são
+  aplicadas no servidor (`POST /api/requests`, ops `list`, `get`, `move` e `edit`).
+- Pendência, cancelamento e qualquer volta no fluxo (reabertura) exigem motivo, que fica na trilha
+  (`gelic_request_events`). A data de conclusão só existe enquanto o status for "Concluída no SEI" e não pode ser
+  futura nem anterior à entrada.
+- Edição com controle de versão: se outra pessoa alterou a solicitação, a mudança é recusada (409) e a tela recarrega.
+- O texto das observações internas não vai para a trilha, e o hash do IP nunca sai do servidor.
+- "Cadastro no SEI" é só o que o interessado declarou: não é confirmação.
+
 ## Rotina
 
 A tela tem duas abas: Correspondentes (empresas, com CNPJ) e Termos de Adesão (municípios, com processo de 15 dígitos). Cada aba tem contadores, pesquisa e situação próprios, e Novo registro abre o formulário do tipo da aba ativa. A exportação continua em um único XLSX com os dois blocos.

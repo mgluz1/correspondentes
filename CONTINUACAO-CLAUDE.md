@@ -89,3 +89,18 @@ Pedido do usuário: deixar o login para depois e focar nas telas, principalmente
   e produção recebe a tabela `gelic_requests` com permissões para `gelic_app`.
 - Cuidado com nomes de classe CSS: `.bar` e `.progress` já existem no painel (por isso o portal usa `.pbar` e
   `.pstages`, sempre dentro de `.portal`).
+
+## Tela de Solicitações no painel (18/12/2026)
+
+- Feito na branch de trabalho (Preview), **fora do `main`**: `app/requests.tsx`, `app/api/requests/route.ts`,
+  `lib/requests-db.ts` (tabelas Drizzle compartilhadas com a rota pública), regras de fluxo em `lib/portal.ts`,
+  colunas novas em `gelic_requests` e a tabela `gelic_request_events` em `schema.sql`, e `tests/requests.mjs`
+  (porta 3598). A rota pública do portal continua só com `op=submit`.
+- Decisões: a trilha das solicitações fica em `gelic_request_events` (não em `gelic_history`, para não misturar com
+  o renderizador do histórico geral); o texto das observações não entra na trilha; quem inicia a análise assume a
+  solicitação se ela estiver sem responsável.
+- O histórico geral (botão "Histórico") ainda **não** mostra os eventos das solicitações.
+- Aplicado na branch Neon `desenvolvimento`; **não** aplicado em produção (a tabela `gelic_requests` também ainda não
+  existe lá).
+- Pendente: cadastro manual de solicitação recebida por outro canal, ligação com a aba Correspondentes ao concluir,
+  upload e conferência de documentos (Fase 3), e-mails e acompanhamento do interessado (Fase 4).

@@ -117,3 +117,62 @@ export const maskPhone = (v: string) => {
     ? d.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3")
     : d.replace(/^(\d{2})(\d{0,4})(\d{0,4})/, (_, a, b, c) => (b ? `(${a}) ${b}${c ? "-" + c : ""}` : a ? `(${a}` : ""));
 };
+
+/** Fluxo operacional da solicitação (contexto do projeto, seção 6). Status operacional não é decisão de credenciamento. */
+export const statuses = [
+  "recebida",
+  "em_analise",
+  "com_pendencias",
+  "conferida",
+  "encaminhada",
+  "concluida",
+  "cancelada",
+] as const;
+export type Status = (typeof statuses)[number];
+export const statusInfo: Record<Status, { label: string; hint: string }> = {
+  recebida: { label: "Recebida", hint: "Aguardando o início da análise" },
+  em_analise: { label: "Em análise", hint: "A equipe da GELIC está analisando" },
+  com_pendencias: { label: "Com pendências", hint: "Falta algo do interessado" },
+  conferida: { label: "Documentação conferida", hint: "Conferência concluída pela equipe" },
+  encaminhada: { label: "Encaminhada ao SEI", hint: "Seguiu para o processo no SEI" },
+  concluida: { label: "Concluída no SEI", hint: "Evento confirmado pela equipe" },
+  cancelada: { label: "Cancelada ou arquivada", hint: "Encerrada sem seguimento" },
+};
+/** Estados em andamento: só um por CNPJ (índice único no banco). */
+export const openStatuses: readonly Status[] = ["recebida", "em_analise", "com_pendencias", "conferida", "encaminhada"];
+export const moves: Record<Status, Status[]> = {
+  recebida: ["em_analise", "cancelada"],
+  em_analise: ["com_pendencias", "conferida", "cancelada"],
+  com_pendencias: ["em_analise", "cancelada"],
+  conferida: ["encaminhada", "em_analise", "cancelada"],
+  encaminhada: ["concluida", "em_analise", "cancelada"],
+  concluida: ["em_analise"],
+  cancelada: ["em_analise"],
+};
+/** Pendência, cancelamento e qualquer volta no fluxo (reabertura) exigem motivo, que fica na trilha. */
+export function reasonNeeded(from: Status, to: Status) {
+  if (to === "com_pendencias" || to === "cancelada") return true;
+  return statuses.indexOf(to) < statuses.indexOf(from) && from !== "com_pendencias";
+}
+export type RequestRow = {
+  id: number;
+  protocol: string;
+  kind: Kind;
+  name: string;
+  cnpj: string;
+  city: string;
+  repName: string;
+  repRole: string;
+  repEmail: string;
+  repPhone: string;
+  sei: "tem" | "vai";
+  status: Status;
+  owner: string;
+  seiProcess: string;
+  concluded: string | null;
+  note: string;
+  version: number;
+  created: string;
+  updated: string;
+};
+export type RequestEvent = { id: number; actor: string; action: string; detail: string; at: string };

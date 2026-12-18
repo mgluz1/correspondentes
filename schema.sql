@@ -53,3 +53,20 @@ create table if not exists gelic_requests (
 create unique index if not exists gelic_requests_open on gelic_requests(cnpj)
  where status in ('recebida','em_analise','com_pendencias','conferida','encaminhada');
 create index if not exists gelic_requests_ip on gelic_requests(ip_hash, created);
+
+-- Acompanhamento interno das solicitações (painel): responsável, processo SEI, conclusão, observações e trilha.
+alter table gelic_requests add column if not exists version int not null default 1;
+alter table gelic_requests add column if not exists updated timestamptz not null default now();
+alter table gelic_requests add column if not exists owner text not null default '';
+alter table gelic_requests add column if not exists sei_process text not null default '';
+alter table gelic_requests add column if not exists concluded date;
+alter table gelic_requests add column if not exists note text not null default '';
+create table if not exists gelic_request_events (
+ id serial primary key,
+ request_id int not null references gelic_requests(id) on delete cascade,
+ actor text not null,
+ action text not null,
+ detail text not null default '',
+ at timestamptz not null default now()
+);
+create index if not exists gelic_request_events_request on gelic_request_events(request_id, at);

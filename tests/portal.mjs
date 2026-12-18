@@ -118,7 +118,7 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
     assert.equal(r.status, 409);
     assert.match((await r.json()).error, /em andamento/);
     assert.equal((await rows()).length, 1);
-    await db.unsafe("update gelic_requests set status = 'indeferida'");
+    await db.unsafe("update gelic_requests set status = 'cancelada'");
     const again = await submit(valid(), "203.0.113.5");
     assert.equal(again.status, 201, "depois de encerrada, pode pedir de novo");
     assert.notEqual((await again.json()).protocol, first);

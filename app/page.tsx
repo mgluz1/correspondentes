@@ -28,6 +28,7 @@ import {
   validCnpj,
 } from "../lib/model";
 import Contracts, { ContractSummary } from "./contracts";
+import Requests from "./requests";
 import { Login, AccountDialog, UsersDialog, authCall, type User } from "./account";
 import type { Contract } from "../lib/contracts";
 
@@ -91,12 +92,18 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   const [changes, setChanges] = useState<Change[]>([]),
     [file, setFile] = useState<File>(),
     [preview, setPreview] = useState<Entry[]>([]);
-  const [area, setArea] = useState<"correspondentes" | "contratos">(
+  const [area, setArea] = useState<"correspondentes" | "contratos" | "solicitacoes">(
     "correspondentes",
   );
   useEffect(() => {
     const read = () =>
-      setArea(location.hash === "#contratos" ? "contratos" : "correspondentes");
+      setArea(
+        location.hash === "#contratos"
+          ? "contratos"
+          : location.hash === "#solicitacoes"
+            ? "solicitacoes"
+            : "correspondentes",
+      );
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
@@ -250,6 +257,12 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             >
               Contratos
             </a>
+            <a
+              href="#solicitacoes"
+              aria-current={area === "solicitacoes" ? "page" : undefined}
+            >
+              Solicitações
+            </a>
           </nav>
           <button
             className="ml-auto"
@@ -282,6 +295,8 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
       </header>
       {area === "contratos" ? (
         <Contracts admin={admin} />
+      ) : area === "solicitacoes" ? (
+        <Requests />
       ) : (
       <main className="wrap py-8">
         <h1 className="sr-only">GELIC Correspondentes</h1>

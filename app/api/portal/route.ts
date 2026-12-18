@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { and, count, eq, gt, sql } from "drizzle-orm";
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { createHash, randomBytes } from "node:crypto";
 import { connect } from "../../../database.mjs";
 import { guard } from "../../../lib/auth";
 import { checkRequest, PortalError } from "../../../lib/portal";
+import { requests } from "../../../lib/requests-db";
 
-const requests = pgTable("gelic_requests", {
-  id: serial().primaryKey(),
-  protocol: text().notNull(),
-  kind: text().notNull(),
-  name: text().notNull(),
-  cnpj: text().notNull(),
-  city: text().notNull(),
-  repName: text("rep_name").notNull(),
-  repRole: text("rep_role").notNull(),
-  repEmail: text("rep_email").notNull(),
-  repPhone: text("rep_phone").notNull(),
-  sei: text().notNull(),
-  status: text().notNull(),
-  ipHash: text("ip_hash").notNull(),
-  created: timestamp({ withTimezone: true }),
-});
 const json = NextResponse.json;
 const fail = (error: string, status = 400) => json({ error }, { status });
 const ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
