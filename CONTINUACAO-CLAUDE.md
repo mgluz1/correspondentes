@@ -59,3 +59,8 @@ A publicação em produção e a importação de dados reais continuam condicion
 - Arquivos: lib/contracts.ts (modelo, sem ExcelJS, usado no cliente), lib/contracts-sheet.ts (leitura e escrita do XLSX, só servidor), app/api/contracts/route.ts, app/contracts.tsx, tabela gelic_contracts em schema.sql, teste tests/contracts.mjs com dados fictícios.
 - A planilha real foi lida apenas em prévia local, sem gravar em banco: 80 linhas (43 contratos, 35 aditivos, 2 convênios), com 12 valores em texto, 6 vigências em texto, 7 tramitações com data final anterior à inicial, várias contagens de dias divergentes das datas e 2 CNPJs fora do padrão. O arquivo não está no repositório.
 - Pendente, com autorização: aplicar schema.sql nas branches desenvolvimento e production do Neon (cria só gelic_contracts; o papel gelic_app precisa de grant na tabela e na sequência), importar a planilha real e publicar na main. Lembrar que o domínio de produção é público e sem login: os contratos ficariam visíveis para quem tiver o link.
+
+## Importação e publicação dos contratos (18/12/2026)
+
+- Com autorização expressa do responsável, a branch `production` do Neon recebeu a tabela `gelic_contracts`, os grants do papel `gelic_app` (tabela e sequência) e os 80 registros da planilha real (43 contratos, 35 aditivos, 2 convênios), cada um com entrada "Importação" no histórico. A branch `desenvolvimento` tem a tabela vazia.
+- O módulo foi publicado na `main`. As inconsistências da planilha de origem continuam como estavam e devem ser revisadas pela tela.
