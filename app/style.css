@@ -1063,3 +1063,20 @@ button.rq-open:hover:not(:disabled) {
     white-space: nowrap;
   }
 }
+
+/* Atalho do cabeçalho para o portal público */
+.portal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.portal-link:hover {
+  background: var(--green-tint);
+  color: var(--green);
+}

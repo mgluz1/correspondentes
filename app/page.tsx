@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Users as UsersIcon,
   UserRound,
+  ExternalLink,
 } from "lucide-react";
 import {
   type Entry,
@@ -264,8 +265,18 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
               Solicitações
             </a>
           </nav>
+          <a
+            className="portal-link ml-auto"
+            href="/portal"
+            target="_blank"
+            rel="noopener"
+            title="Portal do correspondente (abre em nova aba)"
+            aria-label="Portal do correspondente (abre em nova aba)"
+          >
+            <ExternalLink />
+            <span className="hide-sm">Portal</span>
+          </a>
           <button
-            className="ml-auto"
             title="Histórico"
             onClick={() =>
               run(async () => {
