@@ -5,7 +5,7 @@ import { Check, CheckCircle2, Copy, FileCheck2 } from "lucide-react";
 import { validCnpj } from "../../../lib/model";
 import {
   kindInfo,
-  kinds,
+  portalKinds,
   maskCnpj,
   maskPhone,
   digits,
@@ -162,7 +162,7 @@ export function Form() {
             <h2>Sobre a entidade</h2>
             <p>Que tipo de entidade quer ser correspondente?</p>
             <div className="choices" role="radiogroup" aria-label="Tipo de entidade">
-              {kinds.map((k) => (
+              {portalKinds.map((k) => (
                 <label key={k} className="choice">
                   <input type="radio" name="kind" checked={d.kind === k} onChange={() => set("kind", k)} />
                   <div>

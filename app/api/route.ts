@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
         return;
       }
       const row: Entry =
-        op === "finish" ? { ...previous, done: today() } : data;
+        op === "finish" ? { ...previous, done: data.done || today() } : data;
       const [current] = await tx
         .update(records)
         .set({ ...check(row), version: sql`version + 1` })

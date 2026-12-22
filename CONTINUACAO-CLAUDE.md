@@ -139,3 +139,10 @@ Pedido do usuário: um login só, usuário `gelic`, mantendo a senha dele. Subst
 - Removidos: código de primeiro acesso, tela Usuários e `/api/users`. Só `gelic` entra (`LOGIN` em `lib/auth.ts`).
 - Em cada banco: `update gelic_users set email = 'gelic', name = 'GELIC'` na conta existente; a senha não muda.
 - O código e essa troca vão juntos: com o código novo e o banco antigo, ninguém entra.
+
+## Portal sem prefeitura e tela Correspondentes (22/12/2026)
+
+- `portalKinds` em `lib/portal.ts`: o portal oferece só Empresa e Associação ou outra entidade, e o servidor recusa `municipio`. O tipo continua existindo para pedidos já recebidos; termos de adesão entram pelo painel.
+- Correspondentes: resumo compacto, pendência mais antiga clicável, filtro ao lado da pesquisa, situação e data de conclusão na mesma coluna, 25 linhas por página, copiar CNPJ ou processo.
+- Pesquisa ignora acentos e avisa quando há resultado na outra aba.
+- Concluir pede a data (hoje já preenchida); a API usa `done` se vier, senão hoje.

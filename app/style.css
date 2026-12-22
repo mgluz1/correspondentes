@@ -316,6 +316,22 @@ article small {
 .top > div:last-child {
   padding-bottom: 14px;
 }
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  margin-bottom: 20px;
+}
+.overview > div:first-child {
+  flex: 1 1 320px;
+  max-width: 560px;
+}
+.overview .bar {
+  height: 8px;
+  margin: 10px 0 0;
+}
 .progress {
   padding: 22px 24px 20px;
   margin-bottom: 20px;
@@ -326,6 +342,53 @@ article small {
   align-items: center;
   justify-content: space-between;
   gap: 14px 24px;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.toolbar > .grow {
+  flex: 1 1 280px;
+}
+.records td {
+  padding-block: 9px;
+}
+td button.copy {
+  padding: 5px;
+  margin-left: 4px;
+  vertical-align: middle;
+  color: var(--muted-2);
+}
+td button.copy .lucide {
+  width: 14px;
+  height: 14px;
+}
+td button.finish {
+  border: 1px solid var(--green-tint-2);
+  background: var(--surface);
+  padding: 6px 11px;
+  margin-right: 6px;
+  color: var(--green);
+}
+td button.finish .lucide {
+  width: 15px;
+  height: 15px;
+}
+.elsewhere {
+  padding: 10px 16px;
+  text-align: center;
+  border-top: 1px solid var(--line);
+}
+@media (hover: hover) and (min-width: 761px) {
+  td button.copy:not([title="Copiado"]) {
+    opacity: 0;
+  }
+  tr:hover td button.copy,
+  td button.copy:focus-visible {
+    opacity: 1;
+  }
 }
 .tally {
   font-size: 22px;
@@ -381,9 +444,6 @@ article small {
   background: var(--green-2);
   border-radius: inherit;
   transition: width 0.5s ease;
-}
-.oldest strong {
-  color: var(--ink-2);
 }
 td.empty {
   color: var(--muted-2);
@@ -501,6 +561,23 @@ td.empty {
   }
   :is(.records, .ct) tbody td:last-child > div {
     flex-direction: column;
+  }
+  .records thead th:nth-last-child(2) {
+    display: block;
+  }
+  .records tbody td.state {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .records tbody td:last-child {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    margin-top: 6px;
+  }
+  .records tbody td:last-child > div {
+    flex-direction: row;
+    justify-content: flex-start;
   }
   .ct tbody td:nth-child(2) {
     grid-column: 1 / -1;

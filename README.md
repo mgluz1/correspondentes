@@ -64,7 +64,7 @@ entidade e do representante, mudança de status, responsável, número do proces
 - O texto das observações internas não vai para a trilha, e o hash do IP nunca sai do servidor.
 - "Cadastro no SEI" é só o que o interessado declarou: não é confirmação.
 
-**Concluída vira cadastro.** Ao concluir no SEI, o cadastro é criado na aba Correspondentes (CNPJ) ou em Termos de Adesão (prefeituras, com o processo SEI de 15 dígitos), com nome sugerido e editável. Se já houver registro pendente, ele recebe a conclusão; se já estiver concluído, nada é duplicado. Reabrir a solicitação não altera o cadastro.
+**Concluída vira cadastro.** Ao concluir no SEI, o cadastro é criado na aba Correspondentes (CNPJ) ou em Termos de Adesão (prefeituras já recebidas, com o processo SEI de 15 dígitos; o portal não aceita novas), com nome sugerido e editável. Se já houver registro pendente, ele recebe a conclusão; se já estiver concluído, nada é duplicado. Reabrir a solicitação não altera o cadastro.
 
 ## Rotina
 

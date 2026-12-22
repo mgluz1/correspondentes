@@ -2,6 +2,8 @@ import { validCnpj } from "./model";
 
 export const kinds = ["empresa", "municipio", "outra"] as const;
 export type Kind = (typeof kinds)[number];
+/** Tipos oferecidos no portal. Município não solicita por aqui, mas segue válido para pedidos já recebidos. */
+export const portalKinds: readonly Kind[] = ["empresa", "outra"];
 export type Doc = { name: string; note?: string; required: boolean };
 
 /**
@@ -87,7 +89,7 @@ export const validEmail = (s: string) =>
 /** Valida e normaliza. As mensagens falam com quem preenche o formulário. */
 export function checkRequest(data: Record<string, unknown>): Request {
   const kind = data.kind as Kind;
-  if (!kinds.includes(kind)) throw new PortalError("Escolha o tipo de entidade.");
+  if (!portalKinds.includes(kind)) throw new PortalError("Escolha o tipo de entidade.");
   const name = clean(data.name, 160);
   if (name.length < 3) throw new PortalError("Informe o nome da entidade.");
   const cnpj = digits(data.cnpj);

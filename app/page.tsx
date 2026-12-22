@@ -11,6 +11,7 @@ import {
   Pencil,
   Trash2,
   Check,
+  Copy,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -41,6 +42,13 @@ type Change = {
   current?: Entry | Contract | Person;
 };
 type Person = { name: string; email: string; role: string };
+const PAGE = 25;
+/** Compara sem acento nem maiúscula: "credito" encontra "CRÉDITO". */
+const plain = (v: string) => v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const ago = (d: string) => {
+  const n = Math.max(0, Math.round((Date.parse(today()) - Date.parse(d)) / 864e5));
+  return n === 0 ? "hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`;
+};
 const blank = () =>
   ({ name: "", number: "", entered: today(), done: null }) as Entry &
     Partial<RecordRow>;
@@ -80,6 +88,8 @@ function Summary({ row }: { row: Entry }) {
 function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   const admin = user.role === "admin";
   const [account, setAccount] = useState<"" | "account">("");
+  const [loaded, setLoaded] = useState(false),
+    [copied, setCopied] = useState(0);
   const [rows, setRows] = useState<RecordRow[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -117,6 +127,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   async function refresh() {
     const data = await api("list");
     setRows(data.rows);
+    setLoaded(true);
   }
   // Recarrega ao voltar para a aba: uma solicitação concluída pode ter criado cadastro.
   useEffect(() => {
@@ -166,7 +177,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   function open(op: string, row?: RecordRow) {
     setHint("");
     setNotice("");
-    setForm(row || blank());
+    setForm(row ? (op === "finish" ? { ...row, done: today() } : row) : blank());
     municipality(row ? row.number.length === 15 : kind === "15");
     show(op);
   }
@@ -194,17 +205,13 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             : "Registro salvo.",
     );
   }
-  const q = query.toLowerCase().trim(),
+  const q = plain(query.trim()),
     digits = q.replace(/\D/g, "");
-  const list = rows
-    .filter(
-      (r) =>
-        (!status || (r.done ? 2 : 1) === status) &&
-        (!kind || r.number.length === Number(kind)) &&
-        (!q ||
-          r.name.toLowerCase().includes(q) ||
-          (digits && r.number.includes(digits))),
-    )
+  const found = rows.filter(
+    (r) => !q || plain(r.name).includes(q) || (digits && r.number.includes(digits)),
+  );
+  const list = found
+    .filter((r) => (!status || (r.done ? 2 : 1) === status) && r.number.length === Number(kind))
     .sort(
       (a, b) =>
         dir *
@@ -217,8 +224,8 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
     oldest = scope
       .filter((r) => !r.done)
       .sort((a, b) => a.entered.localeCompare(b.entered))[0],
-    age = (d: string) =>
-      Math.max(0, Math.round((Date.parse(today()) - Date.parse(d)) / 864e5));
+    elsewhere = q ? found.filter((r) => r.number.length !== Number(kind)).length : 0,
+    other = terms ? "Correspondentes" : "Termos de Adesão";
   const sections = [
     ["14", "Correspondentes"],
     ["15", "Termos de Adesão"],
@@ -227,7 +234,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
     ["name", terms ? "Município" : "Empresa"],
     ["number", terms ? "Processo" : "CNPJ"],
     ["entered", "Entrada"],
-    ["done", "Conclusão no SEI"],
+    ["done", "Situação no SEI"],
   ] as const;
   const titles: Record<string, string> = {
     save: form.id ? "Editar registro" : "Novo registro",
@@ -359,12 +366,53 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             </button>
           </div>
         </div>
-        <section className="panel progress" aria-label="Situação da seção">
-          <div className="progress-head">
+        <section className="overview" aria-label="Situação da seção">
+          <div>
             <p className="tally">
               <b>{done}</b> de <b>{scope.length}</b>{" "}
               {terms ? "termos concluídos" : "processos concluídos"} no SEI
             </p>
+            <div
+              className="bar"
+              role="img"
+              aria-label={
+                scope.length
+                  ? Math.round((done / scope.length) * 100) + "% concluído"
+                  : "Sem registros"
+              }
+            >
+              <i style={{ width: (scope.length ? (done / scope.length) * 100 : 0) + "%" }} />
+            </div>
+          </div>
+          {oldest && (
+            <div className="upcoming">
+              <span className="muted">Pendência mais antiga:</span>
+              <button className="due" onClick={() => open("save", oldest)}>
+                <strong>{oldest.name}</strong>
+                <span>
+                  {br(oldest.entered)}, {ago(oldest.entered)}
+                </span>
+              </button>
+            </div>
+          )}
+        </section>
+        {!modal && error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <section className="panel">
+          <div className="toolbar">
+            <div className="relative grow">
+              <Search className="absolute top-3 left-3 muted" />
+              <input
+                type="search"
+                aria-label="Pesquisar"
+                placeholder={terms ? "Pesquisar município ou processo" : "Pesquisar nome ou CNPJ"}
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  go(0);
+                }}
+              />
+            </div>
             <div className="segments" role="group" aria-label="Filtrar por situação">
               {["Todos", "Pendentes", "Concluídos"].map((label, i) => (
                 <button
@@ -379,47 +427,6 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
                   <span>{[scope.length, scope.length - done, done][i]}</span>
                 </button>
               ))}
-            </div>
-          </div>
-          <div
-            className="bar"
-            role="img"
-            aria-label={
-              scope.length
-                ? Math.round((done / scope.length) * 100) + "% concluído"
-                : "Sem registros"
-            }
-          >
-            <i style={{ width: (scope.length ? (done / scope.length) * 100 : 0) + "%" }} />
-          </div>
-          <p className="muted oldest">
-            {oldest
-              ? <>Pendência mais antiga: <strong>{oldest.name}</strong>, aberta há {age(oldest.entered)} dias, desde {br(oldest.entered)}.</>
-              : scope.length
-                ? "Nenhuma pendência nesta seção."
-                : "Nenhum registro nesta seção ainda."}
-          </p>
-        </section>
-        {!modal && error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        <section className="panel">
-          <div className="flex gap-3 p-4 flex-wrap">
-            <div className="relative grow">
-              <Search className="absolute top-3 left-3 muted" />
-              <input
-                type="search"
-                aria-label="Pesquisar"
-                placeholder={
-                  terms
-                    ? "Pesquisar município ou processo"
-                    : "Pesquisar nome ou CNPJ"
-                }
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  go(0);
-                }}
-              />
             </div>
           </div>
           <div className="overflow-auto">
@@ -448,33 +455,49 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
                       </th>
                     );
                   })}
-                  <th>Situação</th>
                   <th className="text-right">Ações</th>
                 </tr>
               </thead>
               <tbody>
-                {list.slice(page * 10, page * 10 + 10).map((r) => (
+                {list.slice(page * PAGE, (page + 1) * PAGE).map((r) => (
                   <tr key={r.id}>
-                    <td className="font-semibold">{r.name}</td>
-                    <td className="mono" data-label={columns[1][1]}>{format(r.number)}</td>
-                    <td className="num" data-label="Entrada">{br(r.entered)}</td>
-                    <td className={r.done ? "num" : "num empty"} data-label="SEI">{br(r.done)}</td>
                     <td>
+                      <button className="rq-open" onClick={() => open("save", r)}>
+                        {r.name}
+                      </button>
+                    </td>
+                    <td className="mono" data-label={columns[1][1]}>
+                      {format(r.number)}
+                      <button
+                        className="copy"
+                        title={copied === r.id ? "Copiado" : "Copiar " + columns[1][1]}
+                        onClick={() =>
+                          navigator.clipboard?.writeText(format(r.number)).then(() => {
+                            setCopied(r.id);
+                            setTimeout(() => setCopied((id) => (id === r.id ? 0 : id)), 1500);
+                          })
+                        }
+                      >
+                        {copied === r.id ? <Check /> : <Copy />}
+                      </button>
+                    </td>
+                    <td className="num" data-label="Entrada">{br(r.entered)}</td>
+                    <td className="state">
                       <span className={r.done ? "badge ok" : "badge"}>
                         {r.done ? "Concluído" : "Pendente"}
                       </span>
-                      {!r.done && (
-                        <span className="age">há {age(r.entered)} dias</span>
-                      )}
+                      <span className="age">{r.done ? "em " + br(r.done) : ago(r.entered)}</span>
                     </td>
                     <td>
-                      <div className="flex justify-end">
+                      <div className="flex justify-end items-center">
                         {!r.done && (
                           <button
+                            className="finish"
                             title="Concluir no SEI"
                             onClick={() => open("finish", r)}
                           >
                             <Check />
+                            Concluir
                           </button>
                         )}
                         <button title="Editar" onClick={() => open("save", r)}>
@@ -498,13 +521,37 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
           {!list.length && (
             <div className="text-center py-14 muted">
               <FolderOpen className="mx-auto mb-3" />
-              {scope.length
-                ? "Nenhum resultado para estes filtros."
-                : "Nenhum registro nesta seção. Clique em Novo registro para começar."}
+              {!loaded
+                ? error
+                  ? "Não foi possível carregar os registros."
+                  : "Carregando registros…"
+                : scope.length
+                  ? "Nenhum resultado para estes filtros."
+                  : "Nenhum registro nesta seção. Clique em Novo registro para começar."}
             </div>
           )}
+          {elsewhere > 0 && (
+            <p className="elsewhere">
+              <button
+                className="link"
+                onClick={() => {
+                  setKind(terms ? "14" : "15");
+                  filter(0);
+                  go(0);
+                }}
+              >
+                {elsewhere === 1 ? "1 resultado" : elsewhere + " resultados"} em {other}
+              </button>
+            </p>
+          )}
           <footer className="flex items-center gap-2 px-4 py-3 muted">
-            <span className="mr-auto">{list.length} registro(s)</span>
+            <span className="mr-auto num">
+              {list.length > PAGE
+                ? `${page * PAGE + 1} a ${Math.min((page + 1) * PAGE, list.length)} de ${list.length} registros`
+                : list.length === 1
+                  ? "1 registro"
+                  : list.length + " registros"}
+            </span>
             <button
               title="Anterior"
               disabled={!page}
@@ -512,10 +559,10 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             >
               <ChevronLeft />
             </button>
-            {page + 1} de {Math.ceil(list.length / 10) || 1}
+            {page + 1} de {Math.ceil(list.length / PAGE) || 1}
             <button
               title="Próxima"
-              disabled={(page + 1) * 10 >= list.length}
+              disabled={(page + 1) * PAGE >= list.length}
               onClick={() => go(page + 1)}
             >
               <ChevronRight />
@@ -683,14 +730,32 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
               )}
             </>
           )}
-          {["delete", "finish"].includes(modal) && (
+          {modal === "delete" && (
             <>
               <Summary row={form} />
-              <p className="mt-4">
-                {modal === "finish"
-                  ? "Registrar conclusão em " + br(today()) + "?"
-                  : "Confirmar exclusão deste registro?"}
+              <p className="mt-4">Confirmar exclusão deste registro?</p>
+            </>
+          )}
+          {modal === "finish" && (
+            <>
+              <p className="mb-4">
+                <strong>{form.name}</strong>
+                <br />
+                <span className="muted">
+                  {format(form.number)} · entrada em {br(form.entered)}
+                </span>
               </p>
+              <label>
+                Data da conclusão
+                <input
+                  required
+                  type="date"
+                  min={form.entered}
+                  max={today()}
+                  value={form.done || ""}
+                  onChange={(e) => setForm({ ...form, done: e.target.value || null })}
+                />
+              </label>
             </>
           )}
           {error && <p role="alert">{error}</p>}

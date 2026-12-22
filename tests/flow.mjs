@@ -133,7 +133,9 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
     .filter({ hasText: name + " A" })
     .getByTitle("Concluir no SEI")
     .click();
+  await field("Data da conclusão").fill("2024-03-10");
   await click("Confirmar");
+  await p.getByText("em 10/03/2024").waitFor();
   await p.locator("td .ok").waitFor();
   await situation("Concluídos");
   assert.equal(await p.locator("tbody tr").count(), 1);
@@ -187,6 +189,11 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   await p.getByRole("columnheader", { name: /CNPJ/ }).waitFor();
   assert.equal(await p.locator("tbody tr").count(), 2);
   assert.equal(await p.getByText("Município Inventado").count(), 0);
+  await field("Pesquisar").fill("municipio inventado");
+  await click("1 resultado em Termos de Adesão");
+  await p.getByRole("cell", { name: "Município Inventado" }).waitFor();
+  await field("Pesquisar").fill("");
+  await tab("Correspondentes").click();
   assert.equal(
     await p.evaluate(() => document.documentElement.scrollWidth),
     390,

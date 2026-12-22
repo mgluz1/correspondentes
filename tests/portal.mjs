@@ -185,9 +185,9 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
     // Passo 1: validação
     await next.click();
     assert.match(await page.locator("form.form [role=alert]").innerText(), /tipo de entidade/);
-    await page.getByLabel("Prefeitura ou órgão municipal").check();
-    assert.ok(await page.getByLabel("Nome da prefeitura ou do órgão").isVisible(), "rótulo muda com o tipo");
-    await page.getByLabel("Nome da prefeitura ou do órgão").fill("Prefeitura Fictícia de Teste");
+    await page.getByLabel("Associação ou outra entidade").check();
+    assert.equal(await page.getByText(/prefeitura|município/i).count(), 0, "prefeitura não solicita pelo portal");
+    await page.getByLabel("Nome da entidade").fill("Associação Fictícia de Teste");
     await page.getByLabel("CNPJ").fill("12345678000100");
     assert.equal(await page.getByLabel("CNPJ").inputValue(), "12.345.678/0001-00", "máscara de CNPJ");
     await next.click();
@@ -200,7 +200,7 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
     await page.getByRole("heading", { name: "Representante legal" }).waitFor();
     await next.click();
     assert.match(await page.locator("form.form [role=alert]").innerText(), /nome completo/);
-    await page.getByLabel("Nome completo").fill("Joana Prefeita Teste");
+    await page.getByLabel("Nome completo").fill("Joana Dirigente Teste");
     await page.getByLabel("E-mail de contato").fill("joana@teste.local");
     await page.getByLabel(/Telefone/).fill("62988887777");
     assert.equal(await page.getByLabel(/Telefone/).inputValue(), "(62) 98888-7777");
@@ -216,7 +216,7 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
 
     // Passo 4: lista preliminar do tipo escolhido
     await page.getByRole("heading", { name: /Documentos que você vai precisar/ }).waitFor();
-    assert.equal(await page.getByText("Diploma da Justiça Eleitoral").count(), 1);
+    assert.equal(await page.getByText("Ata de eleição e posse da diretoria atual").count(), 1);
     assert.equal(await page.getByText("Ato constitutivo atualizado").count(), 0, "lista de empresa não aparece");
     assert.match(await page.locator(".notice-box").innerText(), /preliminar/i);
     assert.equal(await page.locator('input[type="file"]').count(), 0, "ainda não há envio de arquivos");
@@ -229,8 +229,8 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
     // Passo 5: revisão e envio
     await page.getByRole("heading", { name: "Revise e envie" }).waitFor();
     const review = await page.locator("dl.review").innerText();
-    assert.match(review, /Prefeitura Fictícia de Teste/);
-    assert.match(review, /Joana Prefeita Teste/);
+    assert.match(review, /Associação Fictícia de Teste/);
+    assert.match(review, /Joana Dirigente Teste/);
     await page.getByRole("button", { name: "Enviar solicitação" }).click();
     assert.match(await page.locator("form.form [role=alert]").innerText(), /confirme/i);
     await page.getByRole("checkbox").check();
@@ -243,7 +243,8 @@ test("Portal • solicitação pública com dados fictícios", async (t) => {
 
     const saved = (await rows()).find((r) => r.protocol === shown);
     assert.ok(saved, "gravado no banco");
-    assert.equal(saved.kind, "municipio");
+    assert.equal(saved.kind, "outra");
+    assert.equal((await submit(valid({ kind: "municipio" }), "203.0.113.77")).status, 400, "o servidor também recusa prefeitura");
     assert.equal(saved.cnpj, cnpj("900100200001"));
     assert.equal(saved.rep_phone, "62988887777");
 
