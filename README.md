@@ -23,6 +23,8 @@ Todas as rotas da API exigem sessão, e o servidor confere o perfil em cada cham
 
 **Instalação.** Com a tabela vazia e GELIC_SETUP_CODE definido, a tela de entrada mostra "Instalação do sistema": informe nome, e-mail, o código e uma senha para criar o primeiro administrador. Depois disso a instalação se fecha sozinha, e o código pode ser removido do servidor.
 
+**Preview.** Nas implantações de Preview da Vercel (`VERCEL_ENV=preview`), que já ficam atrás do login da própria Vercel, o primeiro acesso é criado sem código: a tela "Crie seu acesso" pede só nome, e-mail e senha. Provisório. Em produção o código continua obrigatório. Ao abrir um Preview novo, crie a conta logo, porque a primeira pessoa que acessar fica como administradora.
+
 **Novos usuários.** Em Usuários, o administrador convida por e-mail e perfil. O sistema gera um código de primeiro acesso, mostrado uma única vez e válido por 72 horas. Entregue-o por um canal seguro: a pessoa escolhe "Primeiro acesso", informa e-mail e código e cria a própria senha. "Redefinir acesso" gera um novo código, apaga a senha atual e encerra as sessões da pessoa. Desativar também encerra as sessões. Ninguém altera o próprio perfil nem se desativa, o que garante que sempre reste um administrador.
 
 **Segurança.** Senhas de 10 a 128 caracteres, guardadas com scrypt. A sessão é um cookie HttpOnly, SameSite=Strict e Secure, válido por 12 horas; o banco guarda só o hash do token. Cinco erros de senha bloqueiam a conta por 15 minutos. Trocar a senha encerra as demais sessões. O histórico registra nome e e-mail de quem agiu. Os envios de e-mail (convite e recuperação automática) ainda não existem: a entrega do código é manual.

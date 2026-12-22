@@ -718,7 +718,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   );
 }
 export default function Page() {
-  const [auth, setAuth] = useState<{ user: User | null; install?: boolean }>();
+  const [auth, setAuth] = useState<{ user: User | null; install?: boolean; open?: boolean }>();
   useEffect(() => {
     authCall("me")
       .then(setAuth)
@@ -736,6 +736,6 @@ export default function Page() {
       </main>
     );
   if (!auth.user)
-    return <Login install={auth.install} onDone={(user) => setAuth({ user })} />;
+    return <Login install={auth.install} open={auth.open} onDone={(user) => setAuth({ user })} />;
   return <Panel user={auth.user} onExit={() => setAuth({ user: null })} />;
 }

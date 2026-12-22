@@ -4,6 +4,7 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { connect } from "../../../database.mjs";
 import {
+  openInstall,
   AuthError,
   MAX_FAILS,
   LOCK_MINUTES,
@@ -71,9 +72,11 @@ export async function POST(req: NextRequest) {
       const [{ total }] = await db
         .select({ total: sql<number>`count(*)::int` })
         .from(users);
+      const open = openInstall();
       return json({
         user: null,
-        install: total === 0 && Boolean(process.env.GELIC_SETUP_CODE),
+        install: total === 0 && (open || Boolean(process.env.GELIC_SETUP_CODE)),
+        ...(total === 0 && open && { open }),
       });
     }
 
@@ -132,12 +135,14 @@ export async function POST(req: NextRequest) {
     }
 
     if (op === "install") {
-      const expected = process.env.GELIC_SETUP_CODE;
       const email = normalize(body.email);
       const name = text(body.name, 120);
-      if (!expected) return fail("Instalação indisponível.", 403);
-      if (typeof body.code !== "string" || !same(body.code, expected))
-        return fail("Código de instalação incorreto.", 401);
+      if (!openInstall()) {
+        const expected = process.env.GELIC_SETUP_CODE;
+        if (!expected) return fail("Instalação indisponível.", 403);
+        if (typeof body.code !== "string" || !same(body.code, expected))
+          return fail("Código de instalação incorreto.", 401);
+      }
       if (!validEmail(email)) return fail("Informe um e-mail válido.");
       if (!name) return fail("Informe o nome.");
       const hash = await hashPassword(checkPassword(body.password));

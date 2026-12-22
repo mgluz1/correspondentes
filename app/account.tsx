@@ -47,9 +47,11 @@ const lead: Record<Mode, string> = {
 
 export function Login({
   install,
+  open,
   onDone,
 }: {
   install?: boolean;
+  open?: boolean;
   onDone: (user: User) => void;
 }) {
   const [mode, setMode] = useState<Mode>(install ? "instalar" : "entrar");
@@ -85,9 +87,13 @@ export function Login({
       <main className="wrap py-8">
         <section className="panel login" aria-labelledby="login-title">
           <h1 id="login-title" className="display">
-            {titles[mode]}
+            {mode === "instalar" && open ? "Crie seu acesso" : titles[mode]}
           </h1>
-          <p className="muted">{lead[mode]}</p>
+          <p className="muted">
+            {mode === "instalar" && open
+              ? "Primeiro acesso deste ambiente de teste. Escolha seu e-mail e uma senha."
+              : lead[mode]}
+          </p>
           <form onSubmit={submit}>
             {mode === "instalar" && (
               <label>
@@ -105,7 +111,7 @@ export function Login({
                 required
               />
             </label>
-            {mode !== "entrar" && (
+            {mode !== "entrar" && !(mode === "instalar" && open) && (
               <label>
                 {mode === "instalar" ? "Código de instalação" : "Código de primeiro acesso"}
                 <input

@@ -56,6 +56,12 @@ const LOCK_MINUTES = 15;
 const SETUP_HOURS = 72;
 const COST = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
+/**
+ * No Preview da Vercel, que já fica atrás do login da própria Vercel, o primeiro acesso dispensa o código de
+ * instalação. Em qualquer outro caso (produção, ou variável ausente) o código continua obrigatório.
+ */
+export const openInstall = () => process.env.VERCEL_ENV === "preview";
+
 export class AuthError extends Error {
   constructor(
     message: string,
