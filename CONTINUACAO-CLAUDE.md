@@ -131,3 +131,11 @@ Autorizada pelo usuário ("pode publicar tudo"). As seções acima que dizem "fo
 - Início do portal: título maior, símbolo ampliado no lugar do gradiente, passos em lista numerada no lugar dos quatro cartões. Textos mantidos.
 - "Acompanhar" alinhado à esquerda; barra de etapas do formulário enche ao avançar; botões respondem ao clique.
 - Só CSS: nenhuma biblioteca de animação foi instalada, e `prefers-reduced-motion` desliga tudo.
+
+## Acesso único `gelic` (22/12/2026)
+
+Pedido do usuário: um login só, usuário `gelic`, mantendo a senha dele. Substitui as seções acima sobre convites e e-mail.
+
+- Removidos: código de primeiro acesso, tela Usuários e `/api/users`. Só `gelic` entra (`LOGIN` em `lib/auth.ts`).
+- Em cada banco: `update gelic_users set email = 'gelic', name = 'GELIC'` na conta existente; a senha não muda.
+- O código e essa troca vão juntos: com o código novo e o banco antigo, ninguém entra.

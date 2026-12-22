@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { X, Copy, LogOut, ExternalLink } from "lucide-react";
+import { X, LogOut, ExternalLink } from "lucide-react";
 import { Tiles } from "./tiles";
 
 export type User = { email: string; name: string; role: "admin" | "analista" };
@@ -32,18 +32,15 @@ const brand = (
   </header>
 );
 
-type Mode = "entrar" | "primeiro" | "instalar";
+type Mode = "entrar" | "instalar";
 const titles: Record<Mode, string> = {
   entrar: "Entrar",
-  primeiro: "Primeiro acesso",
   instalar: "Instalação do sistema",
 };
 const lead: Record<Mode, string> = {
   entrar: "Acesso restrito a funcionários autorizados da GELIC.",
-  primeiro:
-    "Use o e-mail cadastrado e o código entregue pelo administrador para criar a sua senha.",
   instalar:
-    "Crie a conta do primeiro administrador com o código de instalação definido no servidor.",
+    "Defina a senha do usuário gelic com o código de instalação definido no servidor.",
 };
 
 export function Login({
@@ -55,8 +52,8 @@ export function Login({
   open?: boolean;
   onDone: (user: User) => void;
 }) {
-  const [mode, setMode] = useState<Mode>(install ? "instalar" : "entrar");
-  const [f, setF] = useState({ name: "", email: "", password: "", confirm: "", code: "" });
+  const mode: Mode = install ? "instalar" : "entrar";
+  const [f, setF] = useState({ user: "", password: "", confirm: "", code: "" });
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -68,13 +65,8 @@ export function Login({
     try {
       if (mode !== "entrar" && f.password !== f.confirm)
         throw Error("As senhas digitadas não são iguais.");
-      const body =
-        mode === "entrar"
-          ? { email: f.email, password: f.password }
-          : mode === "primeiro"
-            ? { email: f.email, code: f.code, password: f.password }
-            : { name: f.name, email: f.email, code: f.code, password: f.password };
-      const op = mode === "entrar" ? "login" : mode === "primeiro" ? "first-access" : "install";
+      const op = mode === "entrar" ? "login" : "install";
+      const body = mode === "entrar" ? { user: f.user, password: f.password } : { code: f.code, password: f.password };
       onDone((await authCall(op, body)).user);
     } catch (err) {
       setError((err as Error).message);
@@ -93,29 +85,26 @@ export function Login({
             </h1>
             <p className="muted">
               {mode === "instalar" && open
-                ? "Primeiro acesso deste ambiente de teste. Escolha seu e-mail e uma senha."
+                ? "Primeiro acesso deste ambiente de teste. Defina a senha do usuário gelic."
                 : lead[mode]}
             </p>
             <form onSubmit={submit}>
-              {mode === "instalar" && (
+              {mode === "entrar" && (
                 <label>
-                  Nome
-                  <input value={f.name} onChange={set("name")} autoComplete="name" required />
+                  Usuário
+                  <input
+                    value={f.user}
+                    onChange={set("user")}
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                  />
                 </label>
               )}
-              <label>
-                E-mail
-                <input
-                  type="email"
-                  value={f.email}
-                  onChange={set("email")}
-                  autoComplete="username"
-                  required
-                />
-              </label>
-              {mode !== "entrar" && !(mode === "instalar" && open) && (
+              {mode === "instalar" && !open && (
                 <label>
-                  {mode === "instalar" ? "Código de instalação" : "Código de primeiro acesso"}
+                  Código de instalação
                   <input
                     value={f.code}
                     onChange={set("code")}
@@ -152,19 +141,6 @@ export function Login({
                 {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : "Criar senha e entrar"}
               </button>
             </form>
-            {mode !== "instalar" && (
-              <p className="switch">
-                {mode === "entrar" ? (
-                  <button type="button" className="link" onClick={() => setMode("primeiro")}>
-                    Primeiro acesso ou senha redefinida
-                  </button>
-                ) : (
-                  <button type="button" className="link" onClick={() => setMode("entrar")}>
-                    Voltar para entrar
-                  </button>
-                )}
-              </p>
-            )}
             <a className="portal-link login-portal" href="/portal">
               <ExternalLink />
               Ver o portal do correspondente
@@ -242,7 +218,7 @@ export function AccountDialog({
         <strong>{user.name}</strong>
         <br />
         <span className="muted">
-          {user.email} · {roleName[user.role]}
+          Usuário {user.email} · {roleName[user.role]}
         </span>
       </p>
       <form onSubmit={submit} className="mt-4">
@@ -294,172 +270,6 @@ export function AccountDialog({
           </button>
         </div>
       </form>
-    </Modal>
-  );
-}
-
-type Row = {
-  id: number;
-  email: string;
-  name: string;
-  role: User["role"];
-  active: boolean;
-  pending: boolean;
-  expires: string | null;
-  self: boolean;
-};
-
-export function UsersDialog({ onClose }: { onClose: () => void }) {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [f, setF] = useState({ name: "", email: "", role: "analista" });
-  const [error, setError] = useState(""),
-    [issued, setIssued] = useState<{ email: string; code: string }>(),
-    [copied, setCopied] = useState(false),
-    [busy, setBusy] = useState(false);
-  const call = (op: string, data: unknown = {}) => authCall(op, data, "/api/users");
-  const load = () =>
-    call("list")
-      .then((b) => setRows(b.rows))
-      .catch((e) => setError(e.message));
-  useEffect(() => {
-    load();
-  }, []);
-  async function act(fn: () => Promise<void>) {
-    setError("");
-    setBusy(true);
-    try {
-      await fn();
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const state = (u: Row) =>
-    !u.active ? "Desativado" : u.pending ? "Aguardando primeiro acesso" : "Ativo";
-  return (
-    <Modal title="Usuários" onClose={onClose} wide>
-      <form
-        className="invite"
-        onSubmit={(e) => {
-          e.preventDefault();
-          act(async () => {
-            const { code } = await call("invite", f);
-            setIssued({ email: f.email.trim().toLowerCase(), code });
-            setCopied(false);
-            setF({ name: "", email: "", role: "analista" });
-          });
-        }}
-      >
-        <label>
-          Nome
-          <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
-        </label>
-        <label>
-          E-mail
-          <input
-            type="email"
-            value={f.email}
-            onChange={(e) => setF({ ...f, email: e.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Perfil
-          <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
-            <option value="analista">Analista</option>
-            <option value="admin">Administrador</option>
-          </select>
-        </label>
-        <button className="primary" disabled={busy}>
-          Convidar
-        </button>
-      </form>
-      {issued && (
-        <div role="status" className="issued">
-          <p>
-            Código de primeiro acesso de <strong>{issued.email}</strong> (vale por 72 horas e
-            aparece só agora):
-          </p>
-          <p>
-            <code>{issued.code}</code>{" "}
-            <button
-              type="button"
-              title="Copiar código"
-              onClick={() =>
-                navigator.clipboard?.writeText(issued.code).then(() => setCopied(true))
-              }
-            >
-              <Copy />
-              {copied ? "Copiado" : "Copiar"}
-            </button>
-          </p>
-          <p className="muted">
-            Entregue por um canal seguro. A pessoa abre o sistema, escolhe “Primeiro acesso” e
-            cria a própria senha.
-          </p>
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="people">
-        {rows.map((u) => (
-          <article key={u.id}>
-            <div>
-              <strong>{u.name}</strong>
-              {u.self && <span className="chip active">você</span>}
-              <br />
-              <span className="muted">{u.email}</span>
-              <br />
-              <span className={"chip " + (u.active ? (u.pending ? "soon" : "active") : "ended")}>
-                {state(u)}
-              </span>
-            </div>
-            <div className="actions">
-              <select
-                aria-label={"Perfil de " + u.name}
-                value={u.role}
-                disabled={busy || u.self}
-                onChange={(e) =>
-                  act(async () => {
-                    await call("update", { id: u.id, role: e.target.value });
-                  })
-                }
-              >
-                <option value="analista">Analista</option>
-                <option value="admin">Administrador</option>
-              </select>
-              {!u.self && (
-                <>
-                  <button
-                    disabled={busy || !u.active}
-                    onClick={() =>
-                      act(async () => {
-                        const { code } = await call("reissue", { id: u.id });
-                        setIssued({ email: u.email, code });
-                        setCopied(false);
-                      })
-                    }
-                  >
-                    Redefinir acesso
-                  </button>
-                  <button
-                    disabled={busy}
-                    className={u.active ? "danger" : undefined}
-                    onClick={() =>
-                      act(async () => {
-                        await call("update", { id: u.id, active: !u.active });
-                      })
-                    }
-                  >
-                    {u.active ? "Desativar" : "Reativar"}
-                  </button>
-                </>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
     </Modal>
   );
 }

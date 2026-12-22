@@ -56,7 +56,7 @@ test("Acesso • primeiro acesso sem código só existe no Preview", async (t) =
     });
     return { status: r.status, body: await r.json() };
   };
-  const account = { name: "Admin Teste", ...ADMIN };
+  const account = { password: ADMIN.password };
 
   await t.test("produção continua exigindo o código", async () => {
     const url = await serve(3599, "production");
@@ -66,7 +66,7 @@ test("Acesso • primeiro acesso sem código só existe no Preview", async (t) =
     assert.equal(total, 0);
   });
 
-  await t.test("no Preview o primeiro acesso pede só nome, e-mail e senha", async () => {
+  await t.test("no Preview o primeiro acesso pede só a senha", async () => {
     const url = await serve(3600, "preview");
     assert.deepEqual((await call(url, "me")).body, { user: null, install: true, open: true });
     const browser = await chromium.launch({
@@ -78,8 +78,6 @@ test("Acesso • primeiro acesso sem código só existe no Preview", async (t) =
     await p.goto(url);
     await p.getByRole("heading", { name: "Crie seu acesso" }).waitFor();
     assert.equal(await p.getByLabel(/Código/).count(), 0);
-    await p.getByLabel("Nome").fill(account.name);
-    await p.getByLabel("E-mail").fill(ADMIN.email);
     await p.getByLabel("Nova senha (mínimo de 10 caracteres)").fill(ADMIN.password);
     await p.getByLabel("Repita a nova senha").fill(ADMIN.password);
     await p.locator("form button[type=submit], form button:not([type])").first().click();
@@ -90,7 +88,7 @@ test("Acesso • primeiro acesso sem código só existe no Preview", async (t) =
 
     // criada a primeira conta, a porta fecha
     assert.deepEqual((await call(url, "me")).body, { user: null, install: false });
-    const second = await call(url, "install", { ...account, email: "outro@teste.local" });
+    const second = await call(url, "install", account);
     assert.equal(second.status, 403);
   });
 });

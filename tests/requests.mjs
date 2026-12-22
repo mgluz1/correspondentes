@@ -114,7 +114,7 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
     assert.equal(r.status, 200);
     assert.equal(r.body.row.status, "em_analise");
     assert.equal(r.body.row.version, alfa.version + 1);
-    assert.match(r.body.row.owner, /^Admin Teste \(admin@teste\.local\)$/, "quem inicia a análise assume");
+    assert.match(r.body.row.owner, /^GELIC$/, "quem inicia a análise assume");
     assert.equal(r.body.events[0].action, "Status: Recebida → Em análise");
 
     r = await call("move", { id: alfa.id, version: alfa.version, to: "com_pendencias", reason: "x" });
@@ -176,7 +176,7 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
     assert.equal(r.status, 200);
     assert.equal(r.body.row.seiProcess, "2026000000123");
     assert.equal(r.body.row.note, "Ligar na segunda");
-    assert.match(r.body.row.owner, /Admin Teste/);
+    assert.match(r.body.row.owner, /GELIC/);
     const actions = r.body.events.map((e) => e.action);
     assert.ok(actions.includes("Observação interna atualizada"));
     assert.ok(actions.includes("Processo SEI informado"));
@@ -267,7 +267,7 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
     await dialog.getByRole("button", { name: "Iniciar análise" }).click();
     await dialog.getByRole("status").waitFor();
     assert.equal(await dialog.locator(".chip").first().innerText(), "Em análise");
-    assert.match(await dialog.locator(".rq-owner").innerText(), /Admin Teste/);
+    assert.match(await dialog.locator(".rq-owner").innerText(), /GELIC/);
 
     await dialog.getByRole("button", { name: "Registrar pendência" }).click();
     await dialog.getByRole("button", { name: "Confirmar" }).click(); // motivo é obrigatório
@@ -346,7 +346,7 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
       assert.equal(r.body.events[0].action, "Cadastro criado em Correspondentes");
       const [log] = await db`select actor, action from gelic_history order by id desc limit 1`;
       assert.equal(log.action, "Cadastro");
-      assert.match(log.actor, /^Admin Teste/);
+      assert.match(log.actor, /^GELIC$/);
     });
 
     await s.test("prefeitura: exige processo de 15 dígitos e vira termo de adesão", async () => {

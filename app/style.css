@@ -806,48 +806,7 @@ button.link {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.invite {
-  display: grid;
-  grid-template-columns: 1fr 1fr 150px auto;
-  gap: 12px;
-  align-items: end;
-}
-.invite label,
-.invite button {
-  margin-bottom: 16px;
-}
-.issued code {
-  font-family: "JetBrains Mono Variable", monospace;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.people article {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.people .actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.people .actions select {
-  width: auto;
-}
-.people .chip {
-  margin-left: 6px;
-}
-.people .chip:last-child {
-  margin-left: 0;
-}
 @media (max-width: 720px) {
-  .invite {
-    grid-template-columns: 1fr;
-  }
   .login {
     grid-template-columns: 1fr;
     max-width: 440px;

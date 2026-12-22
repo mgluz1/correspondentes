@@ -4,26 +4,24 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { connect } from "../../../database.mjs";
 import {
+  LOGIN,
   openInstall,
   AuthError,
   MAX_FAILS,
   LOCK_MINUTES,
   checkPassword,
   closeSession,
-  codeHash,
   currentUser,
   endSessionCookie,
   fromBody,
   guard,
   hashPassword,
-  normalize,
   openSession,
   requireUser,
   savePassword,
   sessions,
   startSession,
   users,
-  validEmail,
   verifyPassword,
   type Db,
 } from "../../../lib/auth";
@@ -36,8 +34,6 @@ const same = (a: string, b: string) => {
   const y = createHash("sha256").update(b).digest();
   return timingSafeEqual(x, y);
 };
-const text = (value: unknown, max: number) =>
-  typeof value === "string" ? value.trim().slice(0, max) : "";
 const publicUser = (u: { email: string; name: string; role: string }) => ({
   email: u.email,
   name: u.name,
@@ -81,9 +77,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (op === "login") {
-      const email = normalize(body.email);
+      const name = typeof body.user === "string" ? body.user.trim().toLowerCase() : "";
       const password = typeof body.password === "string" ? body.password : "";
-      const [user] = await db.select().from(users).where(eq(users.email, email));
+      const [user] = name === LOGIN ? await db.select().from(users).where(eq(users.email, LOGIN)) : [];
       const ok = await verifyPassword(
         password.slice(0, 200),
         user?.passwordHash ?? null,
@@ -91,7 +87,7 @@ export async function POST(req: NextRequest) {
       if (!user || !user.active || locked(user) || !ok) {
         if (user && user.active && !locked(user)) await failed(db, user.id);
         return fail(
-          "E-mail ou senha incorretos, ou acesso bloqueado por alguns minutos.",
+          "Usuário ou senha incorretos, ou acesso bloqueado por alguns minutos.",
           401,
         );
       }
@@ -110,41 +106,13 @@ export async function POST(req: NextRequest) {
       return endSessionCookie(json({ ok: true }));
     }
 
-    if (op === "first-access") {
-      const email = normalize(body.email);
-      const password = checkPassword(body.password);
-      const invalid = () =>
-        fail("Dados de primeiro acesso inválidos ou expirados.", 401);
-      const [user] = await db.select().from(users).where(eq(users.email, email));
-      if (!user || !user.active || locked(user)) return invalid();
-      const valid =
-        typeof body.code === "string" &&
-        user.setupHash !== null &&
-        user.setupExpires !== null &&
-        user.setupExpires.getTime() > Date.now() &&
-        same(codeHash(body.code), user.setupHash);
-      if (!valid) {
-        await failed(db, user.id);
-        return invalid();
-      }
-      await savePassword(db, user.id, await hashPassword(password));
-      return startSession(
-        json({ user: publicUser(user) }),
-        await openSession(db, user.id),
-      );
-    }
-
     if (op === "install") {
-      const email = normalize(body.email);
-      const name = text(body.name, 120);
       if (!openInstall()) {
         const expected = process.env.GELIC_SETUP_CODE;
         if (!expected) return fail("Instalação indisponível.", 403);
         if (typeof body.code !== "string" || !same(body.code, expected))
           return fail("Código de instalação incorreto.", 401);
       }
-      if (!validEmail(email)) return fail("Informe um e-mail válido.");
-      if (!name) return fail("Informe o nome.");
       const hash = await hashPassword(checkPassword(body.password));
       const created = await db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(7311)`);
@@ -154,7 +122,7 @@ export async function POST(req: NextRequest) {
         if (total > 0) return null;
         const [row] = await tx
           .insert(users)
-          .values({ email, name, role: "admin", passwordHash: hash })
+          .values({ email: LOGIN, name: "GELIC", role: "admin", passwordHash: hash })
           .returning();
         return row;
       });
@@ -189,8 +157,6 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     const known = fromBody(e);
     if (known) return known;
-    if ((e as { cause?: { code?: string } }).cause?.code === "23505")
-      return fail("Já existe um usuário com este e-mail.", 409);
     return fail(
       "Não foi possível concluir. Verifique a conexão e a configuração do servidor.",
       500,

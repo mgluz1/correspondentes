@@ -195,7 +195,7 @@ test("GELIC • fluxo institucional com dados fictícios", async (t) => {
   if (process.env.GELIC_SCREENSHOTS)
     await p.screenshot({ path: "/tmp/dashboard.png" });
   await click("Histórico");
-  await p.getByText("Exclusão • Admin Teste (admin@teste.local)").waitFor();
+  await p.getByText("Exclusão • GELIC").waitFor();
   await p.keyboard.press("Escape");
   await p.reload(); await p.getByText("Novo registro", {exact:true}).waitFor();
 });

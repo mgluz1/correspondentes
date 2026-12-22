@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 
 export const SETUP = "codigo-de-instalacao-de-teste";
-export const ADMIN = { email: "admin@teste.local", password: "senha-de-teste-123" };
+export const ADMIN = { user: "gelic", password: "senha-de-teste-123" };
 
 /** Instala o primeiro administrador fictício e devolve o valor do cookie de sessão. */
 export async function installAdmin(url) {
   const r = await fetch(url + "/api/auth?op=install", {
     method: "POST",
     headers: { "x-gelic": "1" },
-    body: JSON.stringify({ name: "Admin Teste", code: SETUP, ...ADMIN }),
+    body: JSON.stringify({ code: SETUP, password: ADMIN.password }),
   });
   if (r.status === 403) {
     // outro servidor de teste do mesmo banco já instalou o administrador

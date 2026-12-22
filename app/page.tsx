@@ -16,7 +16,6 @@ import {
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
-  Users as UsersIcon,
   UserRound,
   ExternalLink,
 } from "lucide-react";
@@ -30,7 +29,7 @@ import {
 } from "../lib/model";
 import Contracts, { ContractSummary } from "./contracts";
 import Requests from "./requests";
-import { Login, AccountDialog, UsersDialog, authCall, type User } from "./account";
+import { Login, AccountDialog, authCall, type User } from "./account";
 import type { Contract } from "../lib/contracts";
 
 type Change = {
@@ -80,7 +79,7 @@ function Summary({ row }: { row: Entry }) {
 }
 function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   const admin = user.role === "admin";
-  const [account, setAccount] = useState<"" | "account" | "users">("");
+  const [account, setAccount] = useState<"" | "account">("");
   const [rows, setRows] = useState<RecordRow[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -289,12 +288,6 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             <History />
             <span className="hide-sm">Histórico</span>
           </button>
-          {admin && (
-            <button title="Usuários" onClick={() => setAccount("users")}>
-              <UsersIcon />
-              <span className="hide-sm">Usuários</span>
-            </button>
-          )}
           <button
             title={"Minha conta · " + user.name}
             aria-label="Conta"
@@ -725,7 +718,6 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
       {account === "account" && (
         <AccountDialog user={user} onClose={() => setAccount("")} onExit={onExit} />
       )}
-      {account === "users" && <UsersDialog onClose={() => setAccount("")} />}
     </>
   );
 }

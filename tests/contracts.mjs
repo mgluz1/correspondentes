@@ -173,8 +173,8 @@ test("Contratos • importação, cadastro, vigências e exportação", async (t
     await p.setViewportSize({ width: 1380, height: 900 });
 
     await p.getByRole("button", { name: "Histórico" }).click();
-    await p.getByText("Exclusão de contrato • Admin Teste (admin@teste.local)").waitFor();
-    await p.getByText("Edição de contrato • Admin Teste (admin@teste.local)").waitFor();
+    await p.getByText("Exclusão de contrato • GELIC").waitFor();
+    await p.getByText("Edição de contrato • GELIC").waitFor();
     await p.keyboard.press("Escape");
     await p.getByRole("link", { name: "Correspondentes" }).click();
     await p.getByText("Novo registro", { exact: true }).waitFor();

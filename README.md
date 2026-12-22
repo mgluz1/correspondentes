@@ -8,7 +8,7 @@ Use Node 24 e npm ci. Configure no servidor as variáveis de .env.example, por e
 
 - DATABASE_URL recebe a URL PostgreSQL da branch de desenvolvimento do Neon gelic-correspondentes com TLS. Use uma conexão de banco, não a chave de administração do Neon.
 - FICHARIO_API_KEY recebe o token do Fichário e é opcional. Permita HTTPS para fichario.app. O servidor consulta GET /api/v1/cnpj/{cnpj} com Bearer e lê razao_social. Sem a chave, ou se o Fichário não responder, o servidor consulta a BrasilAPI (GET https://brasilapi.com.br/api/cnpj/v1/{cnpj}, sem chave, dado público da Receita Federal) e permita HTTPS para brasilapi.com.br. Se nenhuma fonte responder, digite o nome. Confirme com o órgão se o envio do CNPJ à BrasilAPI é aceitável.
-- Acesso com login. Só funcionários cadastrados entram; veja a seção Acesso e perfis.
+- Acesso com login. Usuário único `gelic`; veja a seção Acesso e perfis.
 - GELIC_SETUP_CODE é o código de instalação do primeiro administrador. Defina um valor longo e próprio no servidor (nunca no Git) e remova-o depois da instalação.
 - GELIC_IMPORT fica desabilitada. Somente com autorização do órgão defina o valor enabled no servidor responsável pela importação. Desative novamente após conferir o resultado.
 
@@ -18,16 +18,16 @@ Execute npm run db para criar as tabelas na base escolhida, depois npm run dev. 
 
 Todas as rotas da API exigem sessão, e o servidor confere o perfil em cada chamada. Esconder botões na tela é só conveniência.
 
-- **Administrador**: tudo, incluindo importar planilhas (com GELIC_IMPORT=enabled), excluir registros e gerenciar usuários.
-- **Analista**: consulta, cadastra, edita, conclui, exporta, vê o histórico e consulta CNPJ. Não importa, não exclui e não gerencia usuários.
+- **Administrador**: tudo, incluindo importar planilhas (com GELIC_IMPORT=enabled) e excluir registros. É o perfil do usuário `gelic`.
+- **Analista**: consulta, cadastra, edita, conclui, exporta, vê o histórico e consulta CNPJ. Não importa e não exclui. Sem uso enquanto houver um acesso só.
 
-**Instalação.** Com a tabela vazia e GELIC_SETUP_CODE definido, a tela de entrada mostra "Instalação do sistema": informe nome, e-mail, o código e uma senha para criar o primeiro administrador. Depois disso a instalação se fecha sozinha, e o código pode ser removido do servidor.
+**Instalação.** Com a tabela vazia e GELIC_SETUP_CODE definido, a tela de entrada mostra "Instalação do sistema": informe o código e a senha do usuário `gelic`. Depois disso a instalação se fecha sozinha, e o código pode ser removido do servidor.
 
-**Preview.** Nas implantações de Preview da Vercel (`VERCEL_ENV=preview`), que já ficam atrás do login da própria Vercel, o primeiro acesso é criado sem código: a tela "Crie seu acesso" pede só nome, e-mail e senha. Provisório. Em produção o código continua obrigatório. Ao abrir um Preview novo, crie a conta logo, porque a primeira pessoa que acessar fica como administradora.
+**Preview.** Nas implantações de Preview da Vercel (`VERCEL_ENV=preview`), que já ficam atrás do login da própria Vercel, o primeiro acesso é criado sem código: a tela "Crie seu acesso" pede só a senha do usuário `gelic`. Provisório. Em produção o código continua obrigatório. Ao abrir um Preview novo, crie a conta logo, porque a primeira pessoa que acessar fica como administradora.
 
-**Novos usuários.** Em Usuários, o administrador convida por e-mail e perfil. O sistema gera um código de primeiro acesso, mostrado uma única vez e válido por 72 horas. Entregue-o por um canal seguro: a pessoa escolhe "Primeiro acesso", informa e-mail e código e cria a própria senha. "Redefinir acesso" gera um novo código, apaga a senha atual e encerra as sessões da pessoa. Desativar também encerra as sessões. Ninguém altera o próprio perfil nem se desativa, o que garante que sempre reste um administrador.
+**Acesso único.** Todos entram com o usuário `gelic` e a mesma senha, trocada em Conta. Não há convite, código de primeiro acesso nem recuperação de senha pela tela. O histórico registra "GELIC", sem dizer qual pessoa agiu. O nome do usuário fica na coluna `email` de gelic_users.
 
-**Segurança.** Senhas de 10 a 128 caracteres, guardadas com scrypt. A sessão é um cookie HttpOnly, SameSite=Strict e Secure, válido por 12 horas; o banco guarda só o hash do token. Cinco erros de senha bloqueiam a conta por 15 minutos. Trocar a senha encerra as demais sessões. O histórico registra nome e e-mail de quem agiu. Os envios de e-mail (convite e recuperação automática) ainda não existem: a entrega do código é manual.
+**Segurança.** Senhas de 10 a 128 caracteres, guardadas com scrypt. A sessão é um cookie HttpOnly, SameSite=Strict e Secure, válido por 12 horas; o banco guarda só o hash do token. Cinco erros de senha bloqueiam a conta por 15 minutos. Trocar a senha encerra as demais sessões.
 
 Antes de usar em uma base existente, aplique novamente o schema.sql e dê ao papel da aplicação permissão nas tabelas gelic_users e gelic_sessions.
 

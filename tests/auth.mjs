@@ -3,12 +3,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { connect } from "../database.mjs";
 import { SETUP, ADMIN, cookieOf } from "./support/session.mjs";
 
-test("Acesso • login, perfis, usuários e sessões com dados fictícios", async (t) => {
+test("Acesso • login único, perfis e sessões com dados fictícios", async (t) => {
   assert.ok(process.env.GELIC_TEST_SOCKET, "Informe o socket do PostgreSQL local de testes");
   process.env.GELIC_TEST_SCHEMA = "test_" + randomUUID().replaceAll("-", "");
   const db = connect();
@@ -58,10 +58,7 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     };
   };
   const auth = (op, body, token) => call("/api/auth", op, body, token);
-  const people = {
-    ana: { name: "Ana Analista", email: "Ana@Teste.Local", role: "analista", password: "outra-senha-123" },
-  };
-  let admin, ana, anaCode;
+  let admin, ana;
 
   await t.test("sem sessão nenhuma rota entrega dados", async () => {
     assert.deepEqual((await auth("me")).body, { user: null, install: true });
@@ -72,7 +69,6 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
       ["/api", "lookup"],
       ["/api/contracts", "list"],
       ["/api/contracts", "export"],
-      ["/api/users", "list"],
     ]) {
       const r = await call(path, op, {});
       assert.equal(r.status, 401, path + "?op=" + op);
@@ -82,10 +78,9 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
   });
 
   await t.test("instalação do primeiro administrador", async () => {
-    const base = { name: "Admin Teste", ...ADMIN, code: SETUP };
+    const base = { password: ADMIN.password, code: SETUP };
     assert.equal((await auth("install", { ...base, code: "errado" })).status, 401);
     assert.equal((await auth("install", { ...base, password: "curta" })).status, 400);
-    assert.equal((await auth("install", { ...base, email: "sem-arroba" })).status, 400);
     const ok = await auth("install", base);
     assert.equal(ok.status, 200);
     admin = cookieOf(ok.res);
@@ -99,54 +94,44 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     const [{ id }] = await db`select id from gelic_sessions`;
     assert.notEqual(id, admin, "só o hash da sessão fica no banco");
     assert.deepEqual((await auth("me", {}, admin)).body.user, {
-      email: ADMIN.email,
-      name: "Admin Teste",
+      email: "gelic",
+      name: "GELIC",
       role: "admin",
     });
   });
 
   await t.test("login rejeita credenciais erradas sem revelar o motivo e bloqueia tentativas", async () => {
-    const wrong = await auth("login", { email: ADMIN.email, password: "senha-errada-123" });
-    const unknown = await auth("login", { email: "ninguem@teste.local", password: "senha-errada-123" });
+    const wrong = await auth("login", { user: ADMIN.user, password: "senha-errada-123" });
+    const unknown = await auth("login", { user: "ninguem", password: "senha-errada-123" });
     assert.equal(wrong.status, 401);
     assert.deepEqual(wrong.body, unknown.body);
     for (let i = 0; i < 4; i++)
-      await auth("login", { email: ADMIN.email, password: "senha-errada-123" });
+      await auth("login", { user: ADMIN.user, password: "senha-errada-123" });
     const blocked = await auth("login", ADMIN);
     assert.equal(blocked.status, 401, "a senha certa não passa durante o bloqueio");
     await db`update gelic_users set locked_until = now() - interval '1 minute'`;
     const again = await auth("login", ADMIN);
     assert.equal(again.status, 200, "o bloqueio termina sozinho");
+    assert.equal((await auth("login", { ...ADMIN, user: " GELIC " })).status, 200, "maiúsculas e espaços não atrapalham");
     const [row] = await db`select failed, locked_until from gelic_users`;
     assert.equal(row.failed, 0);
     assert.equal(row.locked_until, null);
   });
 
-  await t.test("administrador convida, analista faz o primeiro acesso", async () => {
-    assert.equal((await call("/api/users", "invite", { ...people.ana, role: "outro" }, admin)).status, 400);
-    const invite = await call("/api/users", "invite", people.ana, admin);
-    assert.equal(invite.status, 200);
-    anaCode = invite.body.code;
-    assert.match(anaCode, /^[0-9A-F]{5}(-[0-9A-F]{5}){3}$/);
-    const [stored] = await db`select email, setup_hash from gelic_users where role = 'analista'`;
-    assert.equal(stored.email, "ana@teste.local", "e-mail normalizado");
-    assert.ok(!stored.setup_hash.includes(anaCode.replaceAll("-", "")), "só o hash do código fica no banco");
-    assert.equal((await call("/api/users", "invite", people.ana, admin)).status, 409);
-    assert.equal(
-      (await auth("login", { email: people.ana.email, password: people.ana.password })).status,
-      401,
-      "convite pendente não entra",
-    );
-    const body = { email: people.ana.email, password: people.ana.password };
-    assert.equal((await auth("first-access", { ...body, code: "00000-00000-00000-00000" })).status, 401);
-    assert.equal((await auth("first-access", { ...body, password: "curta", code: anaCode })).status, 400);
-    const ok = await auth("first-access", { ...body, code: anaCode.toLowerCase() });
-    assert.equal(ok.status, 200);
-    ana = cookieOf(ok.res);
-    assert.equal((await auth("first-access", { ...body, code: anaCode })).status, 401, "o código vale uma vez");
+  await t.test("só o usuário gelic entra: sem convite, código nem outras contas", async () => {
+    const [{ password_hash }] = await db`select password_hash from gelic_users`;
+    const [{ id }] = await db`insert into gelic_users (email, name, role, password_hash)
+      values ('ana@teste.local', 'Ana Analista', 'analista', ${password_hash}) returning id`;
+    assert.equal((await auth("login", { ...ADMIN, user: "ana@teste.local" })).status, 401);
+    assert.equal((await auth("first-access", { email: "gelic", code: "x", password: "outra-senha-123" })).status, 400);
+    assert.equal((await fetch(url + "/api/users?op=list", { method: "POST" })).status, 404);
+    // sessão direta no banco, para conferir que o servidor ainda separa os perfis
+    ana = randomUUID();
+    await db`insert into gelic_sessions (id, user_id, expires)
+      values (${createHash("sha256").update(ana).digest("hex")}, ${id}, now() + interval '1 hour')`;
   });
 
-  await t.test("analista trabalha, mas não importa, exclui nem gerencia usuários", async () => {
+  await t.test("analista trabalha, mas não importa nem exclui", async () => {
     const row = { name: "Empresa Fictícia Acesso", number: "12345678000195", entered: "2024-02-29", done: null };
     assert.equal((await call("/api", "save", row, ana)).status, 200);
     const list = (await call("/api", "list", {}, ana)).body.rows;
@@ -157,8 +142,6 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
       ["/api", "preview"],
       ["/api/contracts", "delete"],
       ["/api/contracts", "import"],
-      ["/api/users", "list"],
-      ["/api/users", "invite"],
     ]) {
       const r = await call(path, op, { id: list[0].id, version: list[0].version }, ana);
       assert.equal(r.status, 403, path + "?op=" + op);
@@ -166,49 +149,20 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     assert.equal((await call("/api", "list", {}, ana)).body.rows.length, 1, "nada foi excluído");
     const history = (await call("/api", "history", {}, ana)).body;
     assert.equal(history[0].actor, "Ana Analista (ana@teste.local)");
-    assert.ok(history.some((h) => h.action === "Convite de usuário"));
     const admins = (await call("/api", "delete", { id: list[0].id, version: list[0].version }, admin));
     assert.equal(admins.status, 200, "administrador exclui");
   });
 
   await t.test("troca de senha encerra as outras sessões", async () => {
-    const other = cookieOf(await auth("login", { email: people.ana.email, password: people.ana.password }).then((r) => r.res));
-    assert.equal((await auth("password", { current: "errada-errada", next: "terceira-senha-123" }, ana)).status, 400);
-    assert.equal((await auth("password", { current: people.ana.password, next: "curta" }, ana)).status, 400);
-    assert.equal(
-      (await auth("password", { current: people.ana.password, next: "terceira-senha-123" }, ana)).status,
-      200,
-    );
+    const other = cookieOf((await auth("login", ADMIN)).res);
+    const next = "terceira-senha-123";
+    assert.equal((await auth("password", { current: "errada-errada", next }, admin)).status, 400);
+    assert.equal((await auth("password", { current: ADMIN.password, next: "curta" }, admin)).status, 400);
+    assert.equal((await auth("password", { current: ADMIN.password, next }, admin)).status, 200);
     assert.equal((await auth("me", {}, other)).body.user, null, "a outra sessão caiu");
-    assert.equal((await auth("me", {}, ana)).body.user.role, "analista", "a atual continua");
-    assert.equal((await auth("login", { email: people.ana.email, password: people.ana.password })).status, 401);
-    people.ana.password = "terceira-senha-123";
-  });
-
-  await t.test("desativar, redefinir e proteger o próprio acesso", async () => {
-    const users = (await call("/api/users", "list", {}, admin)).body.rows;
-    const me = users.find((u) => u.self);
-    const target = users.find((u) => !u.self);
-    assert.equal((await call("/api/users", "update", { id: me.id, active: false }, admin)).status, 400);
-    assert.equal((await call("/api/users", "update", { id: me.id, role: "analista" }, admin)).status, 400);
-    assert.equal((await call("/api/users", "reissue", { id: me.id }, admin)).status, 400);
-    assert.equal((await call("/api/users", "update", { id: target.id, active: false }, admin)).status, 200);
-    assert.equal((await auth("me", {}, ana)).body.user, null, "sessão do desativado cai");
-    assert.equal((await auth("login", { email: people.ana.email, password: people.ana.password })).status, 401);
-    assert.equal((await call("/api/users", "update", { id: target.id, active: true }, admin)).status, 200);
-    const reissued = await call("/api/users", "reissue", { id: target.id }, admin);
-    assert.equal(reissued.status, 200);
-    assert.equal((await auth("login", { email: people.ana.email, password: people.ana.password })).status, 401, "senha antiga deixa de valer");
-    const back = await auth("first-access", {
-      email: people.ana.email,
-      code: reissued.body.code,
-      password: "quarta-senha-12345",
-    });
-    assert.equal(back.status, 200);
-    people.ana.password = "quarta-senha-12345";
-    ana = cookieOf(back.res);
-    assert.equal((await call("/api/users", "update", { id: target.id, role: "admin" }, admin)).status, 200);
-    assert.equal((await call("/api/users", "list", {}, ana)).status, 200, "promovida a administradora");
+    assert.equal((await auth("me", {}, admin)).body.user.role, "admin", "a atual continua");
+    assert.equal((await auth("login", ADMIN)).status, 401, "a senha antiga deixa de valer");
+    assert.equal((await auth("password", { current: next, next: ADMIN.password }, admin)).status, 200);
   });
 
   await t.test("sair e sessão vencida derrubam o acesso", async () => {
@@ -221,7 +175,7 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     admin = fresh;
   });
 
-  await t.test("tela: entrar, usuários, conta e sair", async () => {
+  await t.test("tela: entrar, conta e sair", async () => {
     const browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
     });
@@ -235,7 +189,7 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     const portal = p.getByRole("link", { name: "Ver o portal do correspondente" });
     assert.equal(await portal.getAttribute("href"), "/portal");
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
-    await p.getByLabel("E-mail").fill(ADMIN.email);
+    await p.getByLabel("Usuário").fill(ADMIN.user);
     await p.getByLabel("Senha", { exact: true }).fill("senha-errada-123");
     await p.getByRole("button", { name: "Entrar", exact: true }).click();
     await p.getByRole("alert").getByText(/incorretos/).waitFor();
@@ -244,23 +198,13 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     await p.getByRole("button", { name: "Novo registro", exact: true }).waitFor();
     await p.setViewportSize({ width: 1380, height: 900 });
 
-    await p.getByRole("button", { name: "Usuários" }).click();
-    const dialog = p.locator("dialog[open]");
-    await dialog.getByLabel("Nome").fill("Beto Convidado");
-    await dialog.getByLabel("E-mail").fill("beto@teste.local");
-    await dialog.getByRole("button", { name: "Convidar" }).click();
-    await dialog.getByRole("status").getByText(/^[0-9A-F]{5}(-[0-9A-F]{5}){3}$/).waitFor();
-    await dialog.getByText("Aguardando primeiro acesso").waitFor();
-    await dialog.getByRole("button", { name: "Fechar" }).click();
-
+    assert.equal(await p.getByRole("button", { name: "Usuários" }).count(), 0);
     await p.getByRole("button", { name: "Conta" }).click();
-    await p.locator("dialog[open]").getByText(ADMIN.email).waitFor();
+    await p.locator("dialog[open]").getByText("Usuário gelic").waitFor();
     await p.locator("dialog[open]").getByRole("button", { name: "Sair" }).click();
     await p.getByRole("heading", { name: "Entrar" }).waitFor();
     await p.reload();
     await p.getByRole("heading", { name: "Entrar" }).waitFor();
-
-    await p.getByRole("button", { name: /Primeiro acesso/ }).click();
-    await p.getByRole("heading", { name: "Primeiro acesso" }).waitFor();
+    assert.equal(await p.getByText(/primeiro acesso/i).count(), 0);
   });
 });
