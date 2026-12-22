@@ -119,9 +119,10 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
     const data = await api("list");
     setRows(data.rows);
   }
+  // Recarrega ao voltar para a aba: uma solicitação concluída pode ter criado cadastro.
   useEffect(() => {
-    refresh().catch((e) => setError(e.message));
-  }, []);
+    if (area === "correspondentes") refresh().catch((e) => setError(e.message));
+  }, [area]);
   useEffect(() => {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();

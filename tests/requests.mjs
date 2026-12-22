@@ -148,11 +148,19 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
       assert.match(r.body.error, text);
     }
     const hoje = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
-    r = await call("move", { id: alfa.id, version: v, to: "concluida", concluded: hoje, reason: "Processo finalizado" });
+    r = await call("move", { id: alfa.id, version: v, to: "concluida", concluded: hoje, reason: "Processo finalizado", number: "202600059000001" });
     assert.equal(r.status, 200);
     assert.equal(r.body.row.concluded, hoje);
-    assert.match(r.body.events[0].detail, /Concluída no SEI em \d{2}\/\d{2}\/\d{4}\. Processo finalizado/);
-    assert.equal(r.body.events.length, 6, "uma linha na trilha por mudança");
+    assert.match(
+      r.body.events.find((e) => e.action.endsWith("→ Concluída no SEI")).detail,
+      /Concluída no SEI em \d{2}\/\d{2}\/\d{4}\. Processo finalizado/,
+    );
+    // a conclusão também registra o processo e o cadastro criado
+    assert.deepEqual(
+      r.body.events.slice(0, 2).map((e) => e.action),
+      ["Cadastro criado em Termos de Adesão", "Processo SEI informado"],
+    );
+    assert.equal(r.body.events.length, 8, "uma linha na trilha por mudança");
 
     // reabertura: exige motivo e limpa a data de conclusão
     v = r.body.row.version;
@@ -311,5 +319,97 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
     assert.ok((await small.evaluate(() => document.documentElement.scrollWidth)) <= 390, "detalhe estoura a largura");
     const box = await small.getByRole("dialog").boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390, "diálogo cabe na tela");
+  });
+
+  await t.test("solicitação concluída vira cadastro, sem duplicar", async (s) => {
+    const hoje = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    await seed(8, "Registro Novo Fictício Ltda", "empresa", "600000000001", "encaminhada", 4);
+    await seed(9, "Prefeitura Municipal de Beta Teste", "municipio", "700000000001", "encaminhada", 2);
+    await seed(10, "Pendente Fictícia Ltda", "empresa", "800000000001", "encaminhada", 2);
+    await db`insert into gelic_records (name, number, entered) values ('PENDENTE MANUAL LTDA', ${cnpj("800000000001")}, ${hoje}::date - 10)`;
+    const stored = (number) =>
+      db`select name, number, entered::text, done::text from gelic_records where number = ${number} order by id`;
+    const request = async (n) => (await call("list")).body.rows.find((r) => r.protocol === "GC-2026-TEST0" + n);
+    const conclude = async (n, extra = {}) => {
+      const row = await request(n);
+      return call("move", { id: row.id, version: row.version, to: "concluida", concluded: hoje, ...extra });
+    };
+
+    await s.test("empresa: entra em Correspondentes com os dados da solicitação", async () => {
+      const r = await conclude(8);
+      assert.equal(r.status, 200, r.body.error);
+      assert.equal(r.body.outcome, "created");
+      const [entry] = await stored(cnpj("600000000001"));
+      const [{ entered }] = await db`select (created at time zone 'America/Sao_Paulo')::date::text as entered from gelic_requests where protocol = 'GC-2026-TEST08'`;
+      assert.deepEqual({ ...entry }, { name: "REGISTRO NOVO FICTÍCIO LTDA", number: cnpj("600000000001"), entered, done: hoje });
+      assert.equal(r.body.record.name, "REGISTRO NOVO FICTÍCIO LTDA");
+      assert.equal(r.body.events[0].action, "Cadastro criado em Correspondentes");
+      const [log] = await db`select actor, action from gelic_history order by id desc limit 1`;
+      assert.equal(log.action, "Cadastro");
+      assert.match(log.actor, /^Admin Teste/);
+    });
+
+    await s.test("prefeitura: exige processo de 15 dígitos e vira termo de adesão", async () => {
+      let r = await conclude(9);
+      assert.equal(r.status, 400);
+      assert.match(r.body.error, /15 dígitos/);
+      assert.equal((await request(9)).status, "encaminhada", "nada mudou");
+      r = await conclude(9, { number: "2026.0005.9000-999" });
+      assert.equal(r.status, 200, r.body.error);
+      const [entry] = await stored("202600059000999");
+      assert.equal(entry.name, "TERMO DE ADESÃO CIDADE TESTE");
+      assert.equal(r.body.row.seiProcess, "202600059000999");
+      assert.equal(r.body.events[0].action, "Cadastro criado em Termos de Adesão");
+    });
+
+    await s.test("cadastro pendente recebe a conclusão, sem duplicar", async () => {
+      const r = await conclude(10);
+      assert.equal(r.body.outcome, "completed");
+      const rows = await stored(cnpj("800000000001"));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].name, "PENDENTE MANUAL LTDA", "o nome já cadastrado é mantido");
+      assert.equal(rows[0].done, hoje);
+      const [log] = await db`select action from gelic_history order by id desc limit 1`;
+      assert.equal(log.action, "Conclusão no SEI");
+    });
+
+    await s.test("concluída antiga: registrar depois, uma vez só, com nome corrigido", async () => {
+      let row = await request(5);
+      let r = await call("register", { id: row.id, version: row.version, recordName: "  Nome Corrigido Ltda " });
+      assert.equal(r.status, 200, r.body.error);
+      assert.equal(r.body.outcome, "created");
+      assert.equal(r.body.record.name, "Nome Corrigido Ltda");
+      row = r.body.row;
+      r = await call("register", { id: row.id, version: row.version });
+      assert.equal(r.body.outcome, "exists");
+      assert.equal((await stored(cnpj("400000000005"))).length, 1);
+      const beta = await request(2);
+      assert.equal((await call("register", { id: beta.id, version: beta.version })).status, 400, "só concluídas");
+    });
+
+    await s.test("tela: concluir e ver o cadastro na aba, sem recarregar", async () => {
+      await seed(11, "Tela Fictícia Ltda", "empresa", "900000000001", "encaminhada", 1);
+      const browser = await chromium.launch({
+        executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+        args: ["--no-sandbox"],
+      });
+      s.after(() => browser.close());
+      const context = await browser.newContext({ viewport: { width: 390, height: 800 } });
+      await sign(context, url, token);
+      const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+      await page.goto(url + "/#solicitacoes");
+      await page.getByRole("button", { name: "Tela Fictícia Ltda", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("button", { name: "Concluir no SEI" }).click();
+      assert.equal(await dialog.getByLabel("Nome no cadastro").inputValue(), "TELA FICTÍCIA LTDA");
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390, "formulário estoura a largura");
+      await dialog.getByRole("button", { name: "Confirmar" }).click();
+      await dialog.getByText("Concluída. Cadastro criado em Correspondentes.").waitFor();
+      await dialog.getByText(/^Em Correspondentes:/).waitFor();
+      await dialog.getByRole("button", { name: "Fechar" }).click();
+      await page.getByRole("link", { name: "Correspondentes", exact: true }).click();
+      await page.getByText("TELA FICTÍCIA LTDA").first().waitFor();
+    });
   });
 });

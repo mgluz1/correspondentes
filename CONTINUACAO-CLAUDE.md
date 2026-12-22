@@ -119,3 +119,9 @@ Autorizada pelo usuário ("pode publicar tudo"). As seções acima que dizem "fo
 - O portal está aberto na internet e grava o que for enviado. O aviso "não envie dados reais" continua: faltam a
   autorização da GoiásFomento e a validação das listas de documentos pela GELIC.
 
+## Solicitação concluída vira cadastro (22/12/2026)
+
+- Na branch de trabalho (Preview), ainda **não publicado** no `main`. Sem mudança de banco.
+- Regra em `lib/records-db.ts` (`registerConcluded`), usada por `app/api/requests` (`move` para concluída e `op=register`
+  para concluídas sem cadastro). Nome sugerido em `lib/portal.ts` (`recordName`). Testes em `tests/requests.mjs`.
+

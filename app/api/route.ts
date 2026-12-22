@@ -1,36 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { drizzle } from "drizzle-orm/postgres-js";
-import {
-  pgTable,
-  serial,
-  text,
-  date,
-  integer,
-  jsonb,
-  timestamp,
-} from "drizzle-orm/pg-core";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { connect } from "../../database.mjs";
+import { history, records } from "../../lib/records-db";
 import { check, readSheet, writeSheet, InputError } from "../../lib/excel";
 import { today, validCnpj, type Entry } from "../../lib/model";
 import { actorOf, fromBody, guard, requireUser } from "../../lib/auth";
 
-const records = pgTable("gelic_records", {
-  id: serial().primaryKey(),
-  name: text().notNull(),
-  number: text().notNull(),
-  entered: date().notNull(),
-  done: date(),
-  version: integer().notNull().default(1),
-});
-const history = pgTable("gelic_history", {
-  id: serial().primaryKey(),
-  actor: text(),
-  action: text(),
-  previous: jsonb(),
-  current: jsonb("current_row"),
-  at: timestamp({ withTimezone: true }),
-});
 const fail = (error: string, status = 400) =>
   NextResponse.json({ error }, { status });
 const json = NextResponse.json;

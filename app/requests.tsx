@@ -21,6 +21,8 @@ import {
   moves,
   openStatuses,
   reasonNeeded,
+  recordName,
+  recordTab,
   statusInfo,
   type RequestEvent,
   type RequestRow,
@@ -94,6 +96,14 @@ export function StatusChip({ status }: { status: Status }) {
   );
 }
 
+type Saved = { name: string; entered: string; done: string | null };
+const outcomeText = (outcome: string | undefined, tab: string) =>
+  outcome === "created"
+    ? "Cadastro criado em " + tab + "."
+    : outcome === "completed"
+      ? "Conclusão registrada no cadastro de " + tab + "."
+      : "Já constava em " + tab + ", nada foi duplicado.";
+
 type Order = "created" | "name" | "status";
 export default function Requests() {
   const [rows, setRows] = useState<RequestRow[]>([]),
@@ -113,7 +123,11 @@ export default function Requests() {
     [reason, setReason] = useState(""),
     [concluded, setConcluded] = useState(today()),
     [seiProcess, setSeiProcess] = useState(""),
-    [note, setNote] = useState("");
+    [note, setNote] = useState(""),
+    [record, setRecord] = useState<Saved | null>(null),
+    [title, setTitle] = useState(""),
+    [processNumber, setProcessNumber] = useState(""),
+    [registering, setRegistering] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
 
   async function refresh() {
@@ -128,7 +142,11 @@ export default function Requests() {
     else dialog.current?.close();
   }, [row]);
 
-  function fill(next: RequestRow, list: RequestEvent[]) {
+  function fill(next: RequestRow, list: RequestEvent[], saved: Saved | null = null) {
+    setRecord(saved);
+    setTitle(recordName(next.kind, next.name, next.city));
+    setProcessNumber(next.seiProcess.replace(/\D/g, ""));
+    setRegistering(false);
     setRow(next);
     setEvents(list);
     setSeiProcess(next.seiProcess);
@@ -144,25 +162,25 @@ export default function Requests() {
     fill(r, []);
     try {
       const body = await call("get", { id: r.id });
-      fill(body.row, body.events);
+      fill(body.row, body.events, body.record);
     } catch (e) {
       setWarn((e as Error).message);
     }
   }
-  async function act(op: "move" | "edit", data: Record<string, unknown>, done: string) {
+  async function act(op: "move" | "edit" | "register", data: Record<string, unknown>, done: string) {
     if (!row) return;
     setBusy(true);
     setWarn("");
     setInfo("");
     try {
       const body = await call(op, { id: row.id, version: row.version, ...data });
-      fill(body.row, body.events);
-      setInfo(done);
+      fill(body.row, body.events, body.record);
+      setInfo([done, body.outcome && outcomeText(body.outcome, recordTab(body.row.kind))].filter(Boolean).join(" "));
     } catch (e) {
       setWarn((e as Error).message);
       // Em conflito de versão, mostra o que está salvo agora: nada é sobrescrito em silêncio.
       call("get", { id: row.id })
-        .then((body) => fill(body.row, body.events))
+        .then((body) => fill(body.row, body.events, body.record))
         .catch(() => {});
     } finally {
       setBusy(false);
@@ -172,6 +190,46 @@ export default function Requests() {
     if (!row) return;
     if (!reasonNeeded(row.status, to) && to !== "concluida") return act("move", { to }, "Status atualizado.");
     setPick(pick === to ? "" : to);
+  }
+
+  // Campos do cadastro, já preenchidos com os dados da solicitação.
+  function recordFields() {
+    if (!row) return null;
+    const tab = recordTab(row.kind);
+    const town = row.kind === "municipio";
+    return (
+      <fieldset className="rq-record">
+        <legend>Cadastro em {tab}</legend>
+        {record ? (
+          <p className="muted">
+            {record.done ? "Já consta como concluído: " : "Já há um cadastro pendente, que receberá a conclusão: "}
+            <strong>{record.name}</strong>. Nada será duplicado.
+          </p>
+        ) : (
+          <label>
+            Nome no cadastro
+            <input value={title} maxLength={300} required onChange={(e) => setTitle(e.target.value)} />
+          </label>
+        )}
+        {town ? (
+          <label>
+            Processo SEI (15 dígitos)
+            <input
+              inputMode="numeric"
+              required
+              value={processNumber}
+              maxLength={24}
+              onChange={(e) => setProcessNumber(e.target.value.replace(/\D/g, "").slice(0, 15))}
+              pattern="\d{15}"
+            />
+          </label>
+        ) : (
+          <p className="muted">
+            CNPJ <span className="num">{format(row.cnpj)}</span>
+          </p>
+        )}
+      </fieldset>
+    );
   }
 
   const now = today();
@@ -464,7 +522,11 @@ export default function Requests() {
                   className="rq-move-form"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    act("move", { to: pick, reason, concluded }, "Status atualizado.");
+                    act(
+                      "move",
+                      { to: pick, reason, concluded, recordName: title, number: processNumber },
+                      pick === "concluida" ? "Concluída." : "Status atualizado.",
+                    );
                   }}
                 >
                   <p>
@@ -482,6 +544,10 @@ export default function Requests() {
                         onChange={(e) => setConcluded(e.target.value)}
                       />
                     </label>
+                  )}
+                  {pick === "concluida" && recordFields()}
+                  {row.status === "concluida" && (
+                    <p className="muted">O cadastro em {recordTab(row.kind)} continua como está.</p>
                   )}
                   {(reasonNeeded(row.status, pick) || pick === "concluida") && (
                     <label>
@@ -510,6 +576,36 @@ export default function Requests() {
                 <p className="muted">
                   Concluída no SEI em <strong className="num">{br(row.concluded)}</strong>.
                 </p>
+              )}
+              {row.status === "concluida" && record?.done && (
+                <p className="muted">
+                  Em {recordTab(row.kind)}: <strong>{record.name}</strong>, entrada{" "}
+                  <span className="num">{br(record.entered)}</span>.
+                </p>
+              )}
+              {row.status === "concluida" && !record?.done && !pick && !registering && (
+                <button type="button" onClick={() => setRegistering(true)} disabled={busy}>
+                  Registrar em {recordTab(row.kind)}
+                </button>
+              )}
+              {row.status === "concluida" && registering && !pick && (
+                <form
+                  className="rq-move-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    act("register", { recordName: title, number: processNumber }, "");
+                  }}
+                >
+                  {recordFields()}
+                  <div className="flex gap-2 justify-end">
+                    <button type="button" onClick={() => setRegistering(false)} disabled={busy}>
+                      Voltar
+                    </button>
+                    <button className="primary" disabled={busy}>
+                      Registrar
+                    </button>
+                  </div>
+                </form>
               )}
             </section>
 

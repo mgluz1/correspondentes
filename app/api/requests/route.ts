@@ -3,7 +3,19 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { connect } from "../../../database.mjs";
 import { actorOf, fromBody, guard, requireUser, type Db } from "../../../lib/auth";
-import { moves, reasonNeeded, statusInfo, statuses, type Status } from "../../../lib/portal";
+import {
+  digits,
+  moves,
+  reasonNeeded,
+  recordName,
+  recordTab,
+  statusInfo,
+  statuses,
+  type Kind,
+  type Status,
+} from "../../../lib/portal";
+import { findRecord, registerConcluded, type Outcome } from "../../../lib/records-db";
+import { InputError } from "../../../lib/excel";
 import { requestEvents, requests } from "../../../lib/requests-db";
 import { br, today } from "../../../lib/model";
 
@@ -40,6 +52,17 @@ const columns = {
   created: requests.created,
   updated: requests.updated,
 };
+const enteredOn = (created: string) =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date(created));
+/** Número que identifica o cadastro: CNPJ ou, no caso de prefeitura, o processo SEI de 15 dígitos. */
+const recordNumber = (kind: string, cnpj: string, seiProcess: string) =>
+  kind === "municipio" ? digits(seiProcess) : cnpj;
+const outcomes: Record<Outcome, (tab: string) => string> = {
+  created: (tab) => "Cadastro criado em " + tab,
+  completed: (tab) => "Conclusão registrada no cadastro que já estava em " + tab,
+  exists: (tab) => "Já constava em " + tab + ", nada foi duplicado",
+};
+
 const text = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u200b-\u200d\ufeff]/g, "").trim().slice(0, max) : "";
 
@@ -51,7 +74,9 @@ async function detail(db: Db, id: number) {
     .from(requestEvents)
     .where(eq(requestEvents.requestId, id))
     .orderBy(desc(requestEvents.at), desc(requestEvents.id));
-  return { row, events };
+  const number = recordNumber(row.kind, row.cnpj, row.seiProcess);
+  const record = number.length >= 14 ? await findRecord(db, number) : null;
+  return { row, events, record };
 }
 const wanted = (data: Record<string, unknown>) => {
   const id = Number(data.id),
@@ -81,9 +106,10 @@ export async function POST(req: NextRequest) {
       if (!Number.isInteger(id)) return fail("Dados inválidos.");
       return NextResponse.json(await detail(db, id));
     }
-    if (op !== "move" && op !== "edit") return fail("Ação inválida.");
+    if (op !== "move" && op !== "edit" && op !== "register") return fail("Ação inválida.");
     const { id, version } = wanted(data);
 
+    let outcome: Outcome | undefined;
     await db.transaction(async (tx) => {
       const [previous] = await tx
         .select()
@@ -96,6 +122,24 @@ export async function POST(req: NextRequest) {
       }
       const events: { action: string; detail: string }[] = [];
       const patch: Partial<typeof requests.$inferInsert> = {};
+      const kind = previous.kind as Kind;
+      const register = async (concluded: string) => {
+        const number = recordNumber(kind, previous.cnpj, text(data.number, 40) || previous.seiProcess);
+        if (kind === "municipio" && number.length !== 15)
+          throw new RequestError("Informe o número do processo SEI com 15 dígitos.");
+        const name = text(data.recordName, 300) || recordName(kind, previous.name, previous.city);
+        outcome = await registerConcluded(tx, actor, {
+          name,
+          number,
+          entered: enteredOn(previous.created as string),
+          done: concluded,
+        });
+        if (kind === "municipio" && number !== previous.seiProcess) {
+          patch.seiProcess = number;
+          events.push({ action: "Processo SEI informado", detail: number });
+        }
+        events.push({ action: outcomes[outcome](recordTab(kind)), detail: outcome === "created" ? name : "" });
+      };
 
       if (op === "move") {
         const from = previous.status as Status;
@@ -108,9 +152,7 @@ export async function POST(req: NextRequest) {
         let extra = reason;
         if (to === "concluida") {
           const day = text(data.concluded, 10);
-          const entered = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(
-            new Date(previous.created as string),
-          );
+          const entered = enteredOn(previous.created as string);
           if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)))
             throw new RequestError("Informe a data de conclusão no SEI.");
           if (day > today()) throw new RequestError("A data de conclusão não pode ser futura.");
@@ -122,6 +164,11 @@ export async function POST(req: NextRequest) {
         }
         if (to === "em_analise" && !previous.owner) patch.owner = actor;
         events.push({ action: `Status: ${statusInfo[from].label} → ${statusInfo[to].label}`, detail: extra });
+        if (to === "concluida") await register(patch.concluded!);
+      } else if (op === "register") {
+        if (previous.status !== "concluida" || !previous.concluded)
+          throw new RequestError("Só uma solicitação concluída pode ser registrada no cadastro.");
+        await register(previous.concluded);
       } else {
         if (data.owner === "me" && previous.owner !== actor) {
           patch.owner = actor;
@@ -158,11 +205,12 @@ export async function POST(req: NextRequest) {
       }
       await tx.insert(requestEvents).values(events.map((event) => ({ ...event, requestId: id, actor })));
     });
-    return NextResponse.json(await detail(db, id));
+    return NextResponse.json({ ...(await detail(db, id)), outcome });
   } catch (e) {
     const known = fromBody(e);
     if (known) return known;
     if (e instanceof RequestError) return fail(e.message, e.status);
+    if (e instanceof InputError) return fail(e.message);
     return fail("Não foi possível concluir. Verifique a conexão e a configuração do servidor.", 500);
   }
 }

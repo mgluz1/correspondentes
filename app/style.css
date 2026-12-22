@@ -1085,3 +1085,19 @@ button.rq-open:hover:not(:disabled) {
   width: 100%;
   margin-top: 16px;
 }
+
+/* Cadastro gerado a partir da solicitação */
+fieldset.rq-record {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.rq-record legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+.rq-record > :last-child {
+  margin-bottom: 0;
+}

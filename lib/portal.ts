@@ -52,6 +52,17 @@ export const kindInfo: Record<
   },
 };
 
+/** Aba do painel onde a solicitação concluída fica cadastrada. */
+export const recordTab = (kind: Kind) => (kind === "municipio" ? "Termos de Adesão" : "Correspondentes");
+/** Nome sugerido para o cadastro, no padrão das duas abas (maiúsculas; município como "Termo de Adesão X"). */
+export function recordName(kind: Kind, name: string, city: string) {
+  if (kind !== "municipio") return name.toLocaleUpperCase("pt-BR");
+  const place = (city || name)
+    .replace(/^(prefeitura(\s+municipal)?|munic[ií]pio)\s+(de|do|da|dos|das)\s+/i, "")
+    .replace(/\s*[-/]\s*GO$/i, "");
+  return ("Termo de Adesão " + place).toLocaleUpperCase("pt-BR");
+}
+
 export type Request = {
   kind: Kind;
   name: string;
