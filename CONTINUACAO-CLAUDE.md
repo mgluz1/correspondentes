@@ -121,7 +121,7 @@ Autorizada pelo usuário ("pode publicar tudo"). As seções acima que dizem "fo
 
 ## Solicitação concluída vira cadastro (22/12/2026)
 
-- Na branch de trabalho (Preview), ainda **não publicado** no `main`. Sem mudança de banco.
+- Publicado no `main` em 22/12/2026, com autorização do usuário. Sem mudança de banco.
 - Regra em `lib/records-db.ts` (`registerConcluded`), usada por `app/api/requests` (`move` para concluída e `op=register`
   para concluídas sem cadastro). Nome sugerido em `lib/portal.ts` (`recordName`). Testes em `tests/requests.mjs`.
 
