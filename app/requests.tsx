@@ -313,12 +313,10 @@ export default function Requests() {
         </div>
         {(waiting || average !== null) && (
           <div className="facts">
-            {average !== null ? (
+            {average !== null && (
               <p className="muted">
                 Tempo médio até a conclusão: <strong className="num">{average} dias</strong> ({finished.length} concluídas)
               </p>
-            ) : (
-              <span />
             )}
             {waiting && (
               <div className="upcoming">
@@ -439,8 +437,9 @@ export default function Requests() {
               <div className="min-w-0">
                 <p className="mono muted">{row.protocol}</p>
                 <h2 className="rq-name">{row.name}</h2>
-                <p>
-                  <StatusChip status={row.status} /> <span className="muted">{statusInfo[row.status].hint}</span>
+                <p className="rq-state">
+                  <StatusChip status={row.status} />
+                  <span className="muted">{statusInfo[row.status].hint}</span>
                 </p>
               </div>
               <button className="ml-auto" title="Fechar" onClick={() => setRow(null)}>

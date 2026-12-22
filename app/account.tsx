@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { X, Copy, LogOut, ExternalLink } from "lucide-react";
+import { Tiles } from "./tiles";
 
 export type User = { email: string; name: string; role: "admin" | "analista" };
 export const roleName = { admin: "Administrador", analista: "Analista" } as const;
@@ -86,87 +87,92 @@ export function Login({
       {brand}
       <main className="wrap py-8">
         <section className="panel login" aria-labelledby="login-title">
-          <h1 id="login-title" className="display">
-            {mode === "instalar" && open ? "Crie seu acesso" : titles[mode]}
-          </h1>
-          <p className="muted">
-            {mode === "instalar" && open
-              ? "Primeiro acesso deste ambiente de teste. Escolha seu e-mail e uma senha."
-              : lead[mode]}
-          </p>
-          <form onSubmit={submit}>
-            {mode === "instalar" && (
+          <div className="login-form">
+            <h1 id="login-title" className="display">
+              {mode === "instalar" && open ? "Crie seu acesso" : titles[mode]}
+            </h1>
+            <p className="muted">
+              {mode === "instalar" && open
+                ? "Primeiro acesso deste ambiente de teste. Escolha seu e-mail e uma senha."
+                : lead[mode]}
+            </p>
+            <form onSubmit={submit}>
+              {mode === "instalar" && (
+                <label>
+                  Nome
+                  <input value={f.name} onChange={set("name")} autoComplete="name" required />
+                </label>
+              )}
               <label>
-                Nome
-                <input value={f.name} onChange={set("name")} autoComplete="name" required />
-              </label>
-            )}
-            <label>
-              E-mail
-              <input
-                type="email"
-                value={f.email}
-                onChange={set("email")}
-                autoComplete="username"
-                required
-              />
-            </label>
-            {mode !== "entrar" && !(mode === "instalar" && open) && (
-              <label>
-                {mode === "instalar" ? "Código de instalação" : "Código de primeiro acesso"}
+                E-mail
                 <input
-                  value={f.code}
-                  onChange={set("code")}
-                  autoComplete="off"
-                  spellCheck={false}
+                  type="email"
+                  value={f.email}
+                  onChange={set("email")}
+                  autoComplete="username"
                   required
                 />
               </label>
-            )}
-            <label>
-              {mode === "entrar" ? "Senha" : "Nova senha (mínimo de 10 caracteres)"}
-              <input
-                type="password"
-                value={f.password}
-                onChange={set("password")}
-                autoComplete={mode === "entrar" ? "current-password" : "new-password"}
-                required
-              />
-            </label>
-            {mode !== "entrar" && (
+              {mode !== "entrar" && !(mode === "instalar" && open) && (
+                <label>
+                  {mode === "instalar" ? "Código de instalação" : "Código de primeiro acesso"}
+                  <input
+                    value={f.code}
+                    onChange={set("code")}
+                    autoComplete="off"
+                    spellCheck={false}
+                    required
+                  />
+                </label>
+              )}
               <label>
-                Repita a nova senha
+                {mode === "entrar" ? "Senha" : "Nova senha (mínimo de 10 caracteres)"}
                 <input
                   type="password"
-                  value={f.confirm}
-                  onChange={set("confirm")}
-                  autoComplete="new-password"
+                  value={f.password}
+                  onChange={set("password")}
+                  autoComplete={mode === "entrar" ? "current-password" : "new-password"}
                   required
                 />
               </label>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy}>
-              {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : "Criar senha e entrar"}
-            </button>
-          </form>
-          {mode !== "instalar" && (
-            <p className="switch">
-              {mode === "entrar" ? (
-                <button type="button" className="link" onClick={() => setMode("primeiro")}>
-                  Primeiro acesso ou senha redefinida
-                </button>
-              ) : (
-                <button type="button" className="link" onClick={() => setMode("entrar")}>
-                  Voltar para entrar
-                </button>
+              {mode !== "entrar" && (
+                <label>
+                  Repita a nova senha
+                  <input
+                    type="password"
+                    value={f.confirm}
+                    onChange={set("confirm")}
+                    autoComplete="new-password"
+                    required
+                  />
+                </label>
               )}
-            </p>
-          )}
-          <a className="portal-link login-portal" href="/portal">
-            <ExternalLink />
-            Ver o portal do correspondente
-          </a>
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy}>
+                {busy ? "Aguarde…" : mode === "entrar" ? "Entrar" : "Criar senha e entrar"}
+              </button>
+            </form>
+            {mode !== "instalar" && (
+              <p className="switch">
+                {mode === "entrar" ? (
+                  <button type="button" className="link" onClick={() => setMode("primeiro")}>
+                    Primeiro acesso ou senha redefinida
+                  </button>
+                ) : (
+                  <button type="button" className="link" onClick={() => setMode("entrar")}>
+                    Voltar para entrar
+                  </button>
+                )}
+              </p>
+            )}
+            <a className="portal-link login-portal" href="/portal">
+              <ExternalLink />
+              Ver o portal do correspondente
+            </a>
+          </div>
+          <div className="login-art">
+            <Tiles />
+          </div>
         </section>
       </main>
     </>

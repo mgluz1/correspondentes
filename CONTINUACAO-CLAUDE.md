@@ -125,3 +125,9 @@ Autorizada pelo usuário ("pode publicar tudo"). As seções acima que dizem "fo
 - Regra em `lib/records-db.ts` (`registerConcluded`), usada por `app/api/requests` (`move` para concluída e `op=register`
   para concluídas sem cadastro). Nome sugerido em `lib/portal.ts` (`recordName`). Testes em `tests/requests.mjs`.
 
+## Visual do portal e do acesso (22/12/2026)
+
+- `app/tiles.tsx`: símbolo da GoiásFomento em SVG, traçado de `public/goias.png`, nas cores da marca. Aparece no início do portal e na tela de entrada; é decorativo (`aria-hidden`).
+- Início do portal: título maior, símbolo ampliado no lugar do gradiente, passos em lista numerada no lugar dos quatro cartões. Textos mantidos.
+- "Acompanhar" alinhado à esquerda; barra de etapas do formulário enche ao avançar; botões respondem ao clique.
+- Só CSS: nenhuma biblioteca de animação foi instalada, e `prefers-reduced-motion` desliga tudo.

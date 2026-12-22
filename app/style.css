@@ -26,6 +26,8 @@
   --night: #0f1d16;
   --night-2: #16291f;
 
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
   --r-control: 6px;
   --r-panel: 10px;
   --r-card: 14px;
@@ -98,7 +100,11 @@ button {
     background-color 0.16s,
     color 0.16s,
     border-color 0.16s,
-    box-shadow 0.16s;
+    box-shadow 0.16s,
+    scale 0.16s var(--ease-out);
+}
+button:active:not(:disabled) {
+  scale: 0.98;
 }
 button:disabled {
   opacity: 0.5;
@@ -389,8 +395,11 @@ td.empty {
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *:before,
+  *:after {
     transition: none !important;
+    animation: none !important;
   }
 }
 @media (max-width: 760px) {
@@ -518,10 +527,6 @@ td.empty {
   }
   .hide-sm {
     display: none;
-  }
-  .upcoming {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 
@@ -684,6 +689,16 @@ td.empty {
   color: inherit;
   border-color: var(--amber);
 }
+@media (max-width: 760px) {
+  .facts .upcoming {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .due {
+    max-width: none;
+  }
+}
 
 /* Formulário de contratos */
 dialog.wide {
@@ -729,14 +744,44 @@ textarea {
   font-size: 12px;
 }
 
+/* Símbolo da marca: as placas sobem uma a uma, no sentido do próprio desenho */
+.tiles {
+  overflow: visible;
+}
+.tiles path {
+  animation: tile 0.9s var(--ease-out) backwards;
+}
+@keyframes tile {
+  from {
+    opacity: 0;
+    transform: translate(-14px, 16px);
+  }
+}
+
 /* Acesso */
 .login {
-  max-width: 440px;
-  margin: 8vh auto 0;
-  padding: 32px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 940px;
+  margin: 7vh auto 0;
+}
+.login-form {
+  padding: 48px 44px;
+}
+.login-art {
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+}
+.login-art .tiles {
+  position: absolute;
+  top: 50%;
+  left: 16%;
+  width: 104%;
+  translate: 0 -50%;
 }
 .login h1 {
-  font-size: 28px;
+  font-size: 34px;
   margin-bottom: 6px;
 }
 .login form {
@@ -804,8 +849,15 @@ button.link {
     grid-template-columns: 1fr;
   }
   .login {
+    grid-template-columns: 1fr;
+    max-width: 440px;
     margin-top: 2vh;
-    padding: 22px;
+  }
+  .login-form {
+    padding: 24px 22px;
+  }
+  .login-art {
+    display: none;
   }
 }
 
@@ -890,6 +942,12 @@ button.rq-open:hover:not(:disabled) {
   line-height: 1.2;
   margin: 2px 0 8px;
   overflow-wrap: anywhere;
+}
+.rq-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
 }
 .rq-cols {
   display: grid;
