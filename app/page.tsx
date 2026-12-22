@@ -30,6 +30,7 @@ import {
 } from "../lib/model";
 import Contracts, { ContractSummary } from "./contracts";
 import Requests from "./requests";
+import SubNav from "./subnav";
 import { Login, AccountDialog, authCall, type User } from "./account";
 import type { Contract } from "../lib/contracts";
 
@@ -103,17 +104,18 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
     [file, setFile] = useState<File>(),
     [preview, setPreview] = useState<Entry[]>([]);
   const [area, setArea] = useState<"correspondentes" | "contratos" | "solicitacoes">(
-    "correspondentes",
-  );
+      "correspondentes",
+    ),
+    [openRequests, setOpenRequests] = useState<number>();
+  // O endereço guarda a seção: recarregar ou voltar no navegador mantém o lugar.
   useEffect(() => {
-    const read = () =>
-      setArea(
-        location.hash === "#contratos"
-          ? "contratos"
-          : location.hash === "#solicitacoes"
-            ? "solicitacoes"
-            : "correspondentes",
-      );
+    const read = () => {
+      const at = location.hash.slice(1);
+      setArea(at === "contratos" || at === "solicitacoes" ? at : "correspondentes");
+      if (at === "termos") setKind("15");
+      else if (at !== "contratos" && at !== "solicitacoes") setKind("14");
+      go(0);
+    };
     read();
     addEventListener("hashchange", read);
     return () => removeEventListener("hashchange", read);
@@ -131,7 +133,13 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   }
   // Recarrega ao voltar para a aba: uma solicitação concluída pode ter criado cadastro.
   useEffect(() => {
-    if (area === "correspondentes") refresh().catch((e) => setError(e.message));
+    if (area === "contratos") return;
+    refresh().catch((e) => setError(e.message));
+    if (area === "correspondentes")
+      fetch("/api/requests?op=count", { method: "POST", headers: { "x-gelic": "1" }, body: "{}" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => r && setOpenRequests(r.open))
+        .catch(() => {});
   }, [area]);
   useEffect(() => {
     if (modal) dialog.current?.showModal();
@@ -194,7 +202,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
     show("");
     await refresh();
     go(0);
-    if (modal === "save") setKind(String(form.number.length));
+    if (modal === "save") location.hash = municipal ? "termos" : "correspondentes";
     setNotice(
       modal === "import"
         ? "Importados: " + result.added + " • Duplicados ignorados: " + result.skipped
@@ -226,10 +234,8 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
       .sort((a, b) => a.entered.localeCompare(b.entered))[0],
     elsewhere = q ? found.filter((r) => r.number.length !== Number(kind)).length : 0,
     other = terms ? "Correspondentes" : "Termos de Adesão";
-  const sections = [
-    ["14", "Correspondentes"],
-    ["15", "Termos de Adesão"],
-  ] as const;
+  const size = (n: number) => rows.filter((r) => r.number.length === n).length;
+  const section = area === "solicitacoes" ? "solicitacoes" : terms ? "termos" : "correspondentes";
   const columns = [
     ["name", terms ? "Município" : "Empresa"],
     ["number", terms ? "Processo" : "CNPJ"],
@@ -245,17 +251,19 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
   };
   return (
     <>
-      <header>
-        <div className="wrap flex items-center gap-4">
+      <header className="topbar">
+        <div className="wrap">
+          <div className="brand">
           <img src="/goias.png" width="112" alt="GoiásFomento" />
           <div className="hidden md:block border-l pl-4 border-stone-200">
             <strong className="display text-lg">Controle GELIC</strong>
             <p className="muted text-xs">Gerência de Licitações e Contratos</p>
           </div>
+          </div>
           <nav className="areas" aria-label="Área">
             <a
               href="#correspondentes"
-              aria-current={area === "correspondentes" ? "page" : undefined}
+              aria-current={area !== "contratos" ? "page" : undefined}
             >
               Correspondentes
             </a>
@@ -265,15 +273,10 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             >
               Contratos
             </a>
-            <a
-              href="#solicitacoes"
-              aria-current={area === "solicitacoes" ? "page" : undefined}
-            >
-              Solicitações
-            </a>
           </nav>
+          <div className="tools">
           <a
-            className="portal-link ml-auto"
+            className="portal-link"
             href="/portal"
             target="_blank"
             rel="noopener"
@@ -281,7 +284,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             aria-label="Ver portal do correspondente (abre em nova aba)"
           >
             <ExternalLink />
-            Ver portal
+            <span className="hide-sm">Ver portal</span>
           </a>
           <button
             title="Histórico"
@@ -303,98 +306,93 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             <UserRound />
             <span className="hide-sm">Conta</span>
           </button>
+          </div>
         </div>
       </header>
+      {area !== "contratos" && (
+        <SubNav
+          label="Seção"
+          value={section}
+          items={[
+            { id: "correspondentes", label: "Correspondentes", count: loaded ? size(14) : undefined },
+            { id: "termos", label: "Termos de Adesão", count: loaded ? size(15) : undefined },
+            { id: "solicitacoes", label: "Solicitações", count: openRequests },
+          ]}
+          onSelect={(id) => {
+            filter(0);
+            search("");
+            setNotice("");
+            location.hash = id;
+          }}
+        >
+          {area === "correspondentes" && (
+            <>
+              {admin && (
+                <button
+                  onClick={() => {
+                    setFile(undefined);
+                    setPreview([]);
+                    open("import");
+                  }}
+                >
+                  <Upload />
+                  Importar
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  run(async () => {
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(await api("export"));
+                    a.download = "PLANILHA DE CORRESPONDENTES - GELIC.xlsx";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+                  })
+                }
+              >
+                <Download />
+                Exportar
+              </button>
+              <button className="primary" onClick={() => open("save")}>
+                <Plus />
+                Novo registro
+              </button>
+            </>
+          )}
+        </SubNav>
+      )}
       {area === "contratos" ? (
         <Contracts admin={admin} />
       ) : area === "solicitacoes" ? (
-        <Requests />
+        <Requests onOpenCount={setOpenRequests} />
       ) : (
-      <main className="wrap py-8">
-        <h1 className="sr-only">GELIC Correspondentes</h1>
-        <div className="top">
-          <div className="tabs" role="tablist" aria-label="Seção">
-            {sections.map(([value, label]) => (
-              <button
-                key={value}
-                role="tab"
-                aria-selected={kind === value}
-                onClick={() => {
-                  setKind(value);
-                  filter(0);
-                  search("");
-                  go(0);
-                }}
-              >
-                {label}
-                <span className="count">
-                  {rows.filter((r) => r.number.length === Number(value)).length}
-                </span>
-              </button>
-            ))}
+      <main className="wrap py-6">
+        <h1 className="sr-only">{terms ? "Termos de Adesão" : "Correspondentes"}</h1>
+        <section className="panel progress" aria-label="Situação da seção">
+          <p className="tally">
+            <b>{done}</b> de <b>{scope.length}</b>{" "}
+            {terms ? "termos concluídos" : "processos concluídos"} no SEI
+          </p>
+          <div
+            className="bar"
+            role="img"
+            aria-label={
+              scope.length
+                ? Math.round((done / scope.length) * 100) + "% concluído"
+                : "Sem registros"
+            }
+          >
+            <i style={{ width: (scope.length ? (done / scope.length) * 100 : 0) + "%" }} />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {admin && (
-              <button
-                onClick={() => {
-                  setFile(undefined);
-                  setPreview([]);
-                  open("import");
-                }}
-              >
-                <Upload />
-                Importar
-              </button>
-            )}
-            <button
-              onClick={() =>
-                run(async () => {
-                  const a = document.createElement("a");
-                  a.href = URL.createObjectURL(await api("export"));
-                  a.download = "PLANILHA DE CORRESPONDENTES - GELIC.xlsx";
-                  a.click();
-                  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-                })
-              }
-            >
-              <Download />
-              Exportar
-            </button>
-            <button className="primary" onClick={() => open("save")}>
-              <Plus />
-              Novo registro
-            </button>
-          </div>
-        </div>
-        <section className="overview" aria-label="Situação da seção">
-          <div>
-            <p className="tally">
-              <b>{done}</b> de <b>{scope.length}</b>{" "}
-              {terms ? "termos concluídos" : "processos concluídos"} no SEI
-            </p>
-            <div
-              className="bar"
-              role="img"
-              aria-label={
-                scope.length
-                  ? Math.round((done / scope.length) * 100) + "% concluído"
-                  : "Sem registros"
-              }
-            >
-              <i style={{ width: (scope.length ? (done / scope.length) * 100 : 0) + "%" }} />
-            </div>
-          </div>
-          {oldest && (
-            <div className="upcoming">
-              <span className="muted">Pendência mais antiga:</span>
-              <button className="due" onClick={() => open("save", oldest)}>
-                <strong>{oldest.name}</strong>
-                <span>
-                  {br(oldest.entered)}, {ago(oldest.entered)}
-                </span>
-              </button>
-            </div>
-          )}
+          <p className="muted oldest">
+            {!loaded
+              ? "Carregando…"
+              : oldest
+                ? <>Pendência mais antiga: <strong>{oldest.name}</strong>, aberta {ago(oldest.entered)}, desde {br(oldest.entered)}.</>
+                : scope.length
+                  ? "Nenhuma pendência nesta seção."
+                  : "Nenhum registro nesta seção ainda."}
+          </p>
         </section>
         {!modal && error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
@@ -535,7 +533,7 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
               <button
                 className="link"
                 onClick={() => {
-                  setKind(terms ? "14" : "15");
+                  location.hash = terms ? "correspondentes" : "termos";
                   filter(0);
                   go(0);
                 }}

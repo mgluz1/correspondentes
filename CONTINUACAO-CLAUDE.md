@@ -143,6 +143,16 @@ Pedido do usuário: um login só, usuário `gelic`, mantendo a senha dele. Subst
 ## Portal sem prefeitura e tela Correspondentes (22/12/2026)
 
 - `portalKinds` em `lib/portal.ts`: o portal oferece só Empresa e Associação ou outra entidade, e o servidor recusa `municipio`. O tipo continua existindo para pedidos já recebidos; termos de adesão entram pelo painel.
-- Correspondentes: resumo compacto, pendência mais antiga clicável, filtro ao lado da pesquisa, situação e data de conclusão na mesma coluna, 25 linhas por página, copiar CNPJ ou processo.
+- Correspondentes: filtro ao lado da pesquisa, situação e data de conclusão na mesma coluna, 25 linhas por página, copiar CNPJ ou processo.
 - Pesquisa ignora acentos e avisa quando há resultado na outra aba.
 - Concluir pede a data (hoje já preenchida); a API usa `done` se vier, senão hoje.
+
+## Navegação em duas barras (22/12/2026)
+
+Referência visual: Tirador de Certidões.
+
+- Barra principal (`.topbar`): Correspondentes e Contratos em pílula centralizada; Ver portal, Histórico e Conta à direita.
+- Sub-barra (`app/subnav.tsx`): Correspondentes, Termos de Adesão e Solicitações na mesma área; em Contratos, os três tipos de instrumento. Substitui os títulos grandes; as ações ficam à direita.
+- Endereços: `#correspondentes`, `#termos`, `#solicitacoes`, `#contratos`.
+- `/api/requests?op=count` devolve só o total em aberto, para o contador da sub-barra.
+- Filtros ficam ao lado da pesquisa nas três telas; a pendência mais antiga voltou a ser texto.

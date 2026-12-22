@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { drizzle } from "drizzle-orm/postgres-js";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { connect } from "../../../database.mjs";
 import { actorOf, fromBody, guard, requireUser, type Db } from "../../../lib/auth";
 import {
@@ -13,6 +13,7 @@ import {
   statuses,
   type Kind,
   type Status,
+  openStatuses,
 } from "../../../lib/portal";
 import { findRecord, registerConcluded, type Outcome } from "../../../lib/records-db";
 import { InputError } from "../../../lib/excel";
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest) {
     const user = await requireUser(db, req);
     const actor = actorOf(user);
     const op = req.nextUrl.searchParams.get("op");
+    if (op === "count")
+      return NextResponse.json({ open: await db.$count(requests, inArray(requests.status, [...openStatuses])) });
     if (op === "list") {
       const rows = await db.select(columns).from(requests).orderBy(desc(requests.created), desc(requests.id)).limit(5000);
       return NextResponse.json({ rows });

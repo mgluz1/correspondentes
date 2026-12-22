@@ -231,7 +231,7 @@ test("Solicitações • painel interno com dados fictícios", async (t) => {
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
     await page.goto(url + "/#solicitacoes");
     await page.getByRole("heading", { name: "Solicitações" }).waitFor();
-    assert.equal(await page.getByRole("link", { name: "Solicitações" }).getAttribute("aria-current"), "page");
+    assert.equal(await page.getByRole("tab", { name: /^Solicitações 4$/ }).getAttribute("aria-selected"), "true");
     await page.getByText("Prefeitura Fictícia de Alfa").first().waitFor();
 
     // Resumo: Alfa voltou a "em análise" no teste anterior; Nova entrou como recebida.

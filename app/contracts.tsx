@@ -26,6 +26,7 @@ import {
   term,
 } from "../lib/contracts";
 import { br, today, validCnpj } from "../lib/model";
+import SubNav from "./subnav";
 type Preview = Contract & { warnings: string[] };
 
 async function call(op: string, data: unknown = {}, signal?: AbortSignal) {
@@ -246,28 +247,22 @@ export default function Contracts({ admin }: { admin: boolean }) {
   ] as const;
 
   return (
-    <main className="wrap py-8">
-      <h1 className="sr-only">Contratos, aditivos e convênios</h1>
-      <div className="top">
-        <div className="tabs" role="tablist" aria-label="Tipo de instrumento">
-          {(Object.keys(words) as Kind[]).map((k) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={kind === k}
-              onClick={() => {
-                setKind(k);
-                filter(0);
-                search("");
-                go(0);
-              }}
-            >
-              {words[k].tab}
-              <span className="count">{rows.filter((r) => r.kind === k).length}</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <>
+      <SubNav
+        label="Tipo de instrumento"
+        value={kind}
+        items={(Object.keys(words) as Kind[]).map((k) => ({
+          id: k,
+          label: words[k].tab,
+          count: rows.filter((r) => r.kind === k).length,
+        }))}
+        onSelect={(k) => {
+          setKind(k);
+          filter(0);
+          search("");
+          go(0);
+        }}
+      >
           {admin && (
             <button
               onClick={() => {
@@ -298,9 +293,9 @@ export default function Contracts({ admin }: { admin: boolean }) {
             <Plus />
             {w.add}
           </button>
-        </div>
-      </div>
-
+      </SubNav>
+      <main className="wrap py-6">
+      <h1 className="sr-only">Contratos, aditivos e convênios</h1>
       <section className="panel progress" aria-label="Situação das vigências">
         <div className="progress-head">
           <p className="tally">
@@ -311,26 +306,6 @@ export default function Contracts({ admin }: { admin: boolean }) {
               </>
             )}
           </p>
-          <div className="segments" role="group" aria-label="Filtrar por vigência">
-            {[
-              ["Todos", scope.length],
-              ["Vigentes", active],
-              ["A vencer", soon],
-              ["Encerrados", ended],
-            ].map(([label, n], i) => (
-              <button
-                key={i}
-                aria-pressed={status === i}
-                onClick={() => {
-                  filter(i);
-                  go(0);
-                }}
-              >
-                {label}
-                <span>{n}</span>
-              </button>
-            ))}
-          </div>
         </div>
         <div className="facts">
           <p className="muted">
@@ -356,7 +331,7 @@ export default function Contracts({ admin }: { admin: boolean }) {
       {notice && <p role="status">{notice}</p>}
 
       <section className="panel">
-        <div className="flex gap-3 p-4 flex-wrap">
+        <div className="toolbar">
           <div className="relative grow">
             <Search className="absolute top-3 left-3 muted" />
             <input
@@ -369,6 +344,26 @@ export default function Contracts({ admin }: { admin: boolean }) {
                 go(0);
               }}
             />
+          </div>
+          <div className="segments" role="group" aria-label="Filtrar por vigência">
+            {[
+              ["Todos", scope.length],
+              ["Vigentes", active],
+              ["A vencer", soon],
+              ["Encerrados", ended],
+            ].map(([label, n], i) => (
+              <button
+                key={i}
+                aria-pressed={status === i}
+                onClick={() => {
+                  filter(i);
+                  go(0);
+                }}
+              >
+                {label}
+                <span>{n}</span>
+              </button>
+            ))}
           </div>
         </div>
         <div className="overflow-auto">
@@ -450,7 +445,7 @@ export default function Contracts({ admin }: { admin: boolean }) {
           </div>
         )}
         <footer className="flex items-center gap-2 px-4 py-3 muted">
-          <span className="mr-auto">{list.length} registro(s)</span>
+          <span className="mr-auto">{list.length === 1 ? "1 registro" : list.length + " registros"}</span>
           <button title="Anterior" disabled={!page} onClick={() => go(page - 1)}>
             <ChevronLeft />
           </button>
@@ -726,6 +721,7 @@ export default function Contracts({ admin }: { admin: boolean }) {
           </div>
         </form>
       </dialog>
-    </main>
+      </main>
+    </>
   );
 }

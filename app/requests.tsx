@@ -105,7 +105,7 @@ const outcomeText = (outcome: string | undefined, tab: string) =>
       : "Já constava em " + tab + ", nada foi duplicado.";
 
 type Order = "created" | "name" | "status";
-export default function Requests() {
+export default function Requests({ onOpenCount }: { onOpenCount?: (n: number) => void }) {
   const [rows, setRows] = useState<RequestRow[]>([]),
     [loaded, setLoaded] = useState(false),
     [group, setGroup] = useState(0),
@@ -235,6 +235,9 @@ export default function Requests() {
   const now = today();
   const counts = useMemo(() => groups.map(([, test]) => rows.filter((r) => test(r.status)).length), [rows]);
   const open = rows.filter((r) => openStatuses.includes(r.status));
+  useEffect(() => {
+    if (loaded) onOpenCount?.(open.length);
+  }, [loaded, open.length]);
   const waiting = open
     .filter((r) => r.status === "recebida")
     .sort((a, b) => a.created.localeCompare(b.created))[0];
@@ -271,20 +274,8 @@ export default function Requests() {
   ];
 
   return (
-    <main className="wrap py-8 rq">
-      <div className="top">
-        <div>
-          <h1 className="rq-title">Solicitações</h1>
-          <p className="muted rq-sub">Pedidos de credenciamento recebidos pelo portal público.</p>
-        </div>
-        <div className="flex flex-wrap gap-2" style={{ paddingBottom: 14 }}>
-          <button onClick={() => refresh().catch((e) => setError(e.message))}>
-            <RefreshCw />
-            Atualizar
-          </button>
-        </div>
-      </div>
-
+    <main className="wrap py-6 rq">
+      <h1 className="sr-only">Solicitações</h1>
       <section className="panel progress" aria-label="Situação das solicitações">
         <div className="progress-head">
           <p className="tally">
@@ -295,21 +286,6 @@ export default function Requests() {
               </>
             )}
           </p>
-          <div className="segments" role="group" aria-label="Filtrar por situação">
-            {groups.map(([label], i) => (
-              <button
-                key={label}
-                aria-pressed={group === i}
-                onClick={() => {
-                  setGroup(i);
-                  go(0);
-                }}
-              >
-                {label}
-                <span>{counts[i]}</span>
-              </button>
-            ))}
-          </div>
         </div>
         {(waiting || average !== null) && (
           <div className="facts">
@@ -336,7 +312,7 @@ export default function Requests() {
       {error && <p role="alert">{error}</p>}
 
       <section className="panel">
-        <div className="flex gap-3 p-4 flex-wrap">
+        <div className="toolbar">
           <div className="relative grow">
             <Search className="absolute top-3 left-3 muted" />
             <input
@@ -350,6 +326,24 @@ export default function Requests() {
               }}
             />
           </div>
+          <div className="segments" role="group" aria-label="Filtrar por situação">
+            {groups.map(([label], i) => (
+              <button
+                key={label}
+                aria-pressed={group === i}
+                onClick={() => {
+                  setGroup(i);
+                  go(0);
+                }}
+              >
+                {label}
+                <span>{counts[i]}</span>
+              </button>
+            ))}
+          </div>
+          <button title="Atualizar lista" aria-label="Atualizar" onClick={() => refresh().catch((e) => setError(e.message))}>
+            <RefreshCw />
+          </button>
         </div>
         <div className="overflow-auto">
           <table className="rq-table">
@@ -414,7 +408,7 @@ export default function Requests() {
           </div>
         )}
         <footer className="flex items-center gap-2 px-4 py-3 muted">
-          <span className="mr-auto">{list.length} solicitação(ões)</span>
+          <span className="mr-auto">{list.length === 1 ? "1 solicitação" : list.length + " solicitações"}</span>
           <button title="Anterior" disabled={!page} onClick={() => go(page - 1)}>
             <ChevronLeft />
           </button>
