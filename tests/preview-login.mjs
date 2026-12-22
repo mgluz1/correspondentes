@@ -84,7 +84,7 @@ test("Acesso • primeiro acesso sem código só existe no Preview", async (t) =
     await p.getByLabel("Repita a nova senha").fill(ADMIN.password);
     await p.locator("form button[type=submit], form button:not([type])").first().click();
     await p.getByRole("button", { name: "Novo registro", exact: true }).waitFor();
-    const portal = p.getByRole("link", { name: /Portal do correspondente/ });
+    const portal = p.getByRole("link", { name: /portal do correspondente/i });
     assert.equal(await portal.getAttribute("href"), "/portal");
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
 

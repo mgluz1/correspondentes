@@ -232,6 +232,8 @@ test("Acesso • login, perfis, usuários e sessões com dados fictícios", asyn
     await p.goto(url);
     await p.getByRole("heading", { name: "Entrar" }).waitFor();
     assert.equal(await p.getByText("Novo registro").count(), 0, "sem dados antes do login");
+    const portal = p.getByRole("link", { name: "Ver o portal do correspondente" });
+    assert.equal(await portal.getAttribute("href"), "/portal");
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390);
     await p.getByLabel("E-mail").fill(ADMIN.email);
     await p.getByLabel("Senha", { exact: true }).fill("senha-errada-123");

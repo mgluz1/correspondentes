@@ -270,11 +270,11 @@ function Panel({ user, onExit }: { user: User; onExit: () => void }) {
             href="/portal"
             target="_blank"
             rel="noopener"
-            title="Portal do correspondente (abre em nova aba)"
-            aria-label="Portal do correspondente (abre em nova aba)"
+            title="Ver portal do correspondente (abre em nova aba)"
+            aria-label="Ver portal do correspondente (abre em nova aba)"
           >
             <ExternalLink />
-            <span className="hide-sm">Portal</span>
+            Ver portal
           </a>
           <button
             title="Histórico"

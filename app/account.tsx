@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { X, Copy, LogOut } from "lucide-react";
+import { X, Copy, LogOut, ExternalLink } from "lucide-react";
 
 export type User = { email: string; name: string; role: "admin" | "analista" };
 export const roleName = { admin: "Administrador", analista: "Analista" } as const;
@@ -163,6 +163,10 @@ export function Login({
               )}
             </p>
           )}
+          <a className="portal-link login-portal" href="/portal">
+            <ExternalLink />
+            Ver o portal do correspondente
+          </a>
         </section>
       </main>
     </>

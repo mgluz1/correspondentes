@@ -105,3 +105,17 @@ Pedido do usuário: deixar o login para depois e focar nas telas, principalmente
   existe lá).
 - Pendente: cadastro manual de solicitação recebida por outro canal, ligação com a aba Correspondentes ao concluir,
   upload e conferência de documentos (Fase 3), e-mails e acompanhamento do interessado (Fase 4).
+
+## Publicação em produção de login, portal e Solicitações (22/12/2026)
+
+Autorizada pelo usuário ("pode publicar tudo"). As seções acima que dizem "fora do `main`" ficaram para trás.
+
+- Publicado no `main`: login no painel, portal público (`/portal`), tela de Solicitações e os botões para ver o portal
+  (cabeçalho do painel e tela de entrada).
+- Neon `production`: criadas `gelic_requests` e `gelic_request_events`, com o mínimo de permissão para `gelic_app`
+  (solicitações: ler, incluir e alterar; trilha: ler e incluir).
+- Administrador de produção: a conta criada pelo usuário no Preview foi copiada para `production` (mesmo e-mail e senha).
+  `GELIC_SETUP_CODE` não está definido e não é necessário enquanto houver usuário.
+- O portal está aberto na internet e grava o que for enviado. O aviso "não envie dados reais" continua: faltam a
+  autorização da GoiásFomento e a validação das listas de documentos pela GELIC.
+
